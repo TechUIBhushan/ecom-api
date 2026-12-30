@@ -269,8 +269,13 @@ test("strict input, error envelope, OpenAPI operation count and throttling", asy
   const spec = await api.get("/openapi.json").expect(200);
   expect(Object.values(spec.body.paths).flatMap(Object.keys)).toHaveLength(32);
   const address = email();
-  await redis.set("auth:email:" + throttleId(address), "12", { EX: 60 });
+  await redis.set(
+    "auth:email:/auth/forgot-password:" + throttleId(address),
+    "12",
+    { EX: 60 },
+  );
   await call("post", "/auth/forgot-password", 429, { email: address });
+  await login(address, 401);
 });
 
 test("concurrent refresh has a single winner and revokes the reused family", async () => {

@@ -29,15 +29,13 @@ export function partial<T extends z.ZodRawShape>(fields: T) {
 }
 export function reply(res: Response, status: number, data?: unknown) {
   if (status === 204) return res.status(204).end();
-  return res
-    .status(status)
-    .json({
-      data,
-      meta: {
-        requestId: res.locals.requestId,
-        nextCursor: res.locals.nextCursor,
-      },
-    });
+  return res.status(status).json({
+    data,
+    meta: {
+      requestId: res.locals.requestId,
+      nextCursor: res.locals.nextCursor,
+    },
+  });
 }
 type Identity = Awaited<ReturnType<typeof authenticate>>;
 type Context = { req: Request; res: Response; resourceId?: string };
@@ -121,7 +119,10 @@ export function route<T extends z.ZodType, A extends Access>(
       }
       await throttle("auth:ip:" + throttleId(String(req.ip)), 60);
       if (typeof data === "object" && data && "email" in data)
-        await throttle("auth:email:" + throttleId(String(data.email)), 12);
+        await throttle(
+          "auth:email:" + path + ":" + throttleId(String(data.email)),
+          12,
+        );
     }
     const execute = async () => {
       const identity =
