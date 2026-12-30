@@ -288,3 +288,11 @@ test("concurrent refresh has a single winner and revokes the reused family", asy
   const winner = results.find((r) => r.status === 200);
   await call("get", "/users/me", 401, null, winner.body.data.accessToken);
 });
+
+test("streamed non-JSON requests are rejected before routing", async () => {
+  const req = api
+    .post(prefix + "/auth/logout-all")
+    .set("Content-Type", "text/plain");
+  req.write("example");
+  await req.expect(415);
+});

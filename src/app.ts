@@ -22,8 +22,8 @@ app.use((_req, res, next) => {
 app.use(express.json({ limit: "32kb" }));
 app.use((req, _res, next) => {
   if (
-    req.headers["content-length"] &&
-    req.headers["content-length"] !== "0" &&
+    (req.headers["transfer-encoding"] ||
+      Number(req.headers["content-length"]) > 0) &&
     !req.is("application/json")
   )
     throw new ApiError(415, "JSON_REQUIRED");
@@ -66,11 +66,9 @@ const errors: ErrorRequestHandler = (error, req, res, _next) => {
     error instanceof ZodError
       ? error.issues.map((issue) => issue.path.join("."))
       : [];
-  res
-    .status(failure.status)
-    .json({
-      error: { code: failure.code, message: failure.message, fields },
-      meta: { requestId: res.locals.requestId },
-    });
+  res.status(failure.status).json({
+    error: { code: failure.code, message: failure.message, fields },
+    meta: { requestId: res.locals.requestId },
+  });
 };
 app.use(errors);
