@@ -1,0 +1,25 @@
+services:
+  mongo:
+    image: mongo:7
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongo:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.hello().isWritablePrimary ? 0 : 1)"]
+      interval: 3s
+      retries: 20
+  init:
+    image: mongo:7
+    depends_on: [mongo]
+    restart: on-failure
+    entrypoint: ["mongosh", "mongodb://mongo:27017/?directConnection=true", "--eval"]
+    command:
+      - "if (!db.hello().setName) { const r = rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}); if (!r.ok) quit(1) }"
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+volumes:
+  mongo:
