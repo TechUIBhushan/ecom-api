@@ -1,0 +1,76 @@
+import express, { ErrorRequestHandler } from "express";
+import helmet from "helmet";
+import swagger from "swagger-ui-express";
+import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
+import { ZodError } from "zod";
+import { router, paths } from "./platform/http";
+import { ApiError } from "./platform/errors";
+import { redis } from "./platform/database";
+import "./modules/auth/routes";
+import "./modules/users/routes";
+import "./modules/access/routes";
+
+export const app = express();
+app.use(helmet());
+app.use((_req, res, next) => {
+  res.locals.requestId = randomUUID();
+  res.set("X-Request-Id", res.locals.requestId);
+  res.set("Cache-Control", "no-store");
+  next();
+});
+app.use(express.json({ limit: "32kb" }));
+app.use((req, _res, next) => {
+  if (
+    req.headers["content-length"] &&
+    req.headers["content-length"] !== "0" &&
+    !req.is("application/json")
+  )
+    throw new ApiError(415, "JSON_REQUIRED");
+  next();
+});
+const spec = {
+  openapi: "3.1.0",
+  info: { title: "Ecom API – Identity and access", version: "1.0.0" },
+  servers: [{ url: "/api/v1" }],
+  paths,
+  components: {
+    securitySchemes: {
+      bearer: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+    },
+  },
+};
+app.get("/openapi.json", (_req, res) => res.json(spec));
+app.use("/docs", swagger.serve, swagger.setup(spec));
+app.use("/api/v1", router);
+app.use(() => {
+  throw new ApiError(404, "NOT_FOUND");
+});
+const errors: ErrorRequestHandler = (error, req, res, _next) => {
+  let failure = new ApiError(500, "INTERNAL_ERROR");
+  if (error instanceof ApiError) failure = error;
+  else if (error instanceof ZodError)
+    failure = new ApiError(req.method === "GET" ? 400 : 422, "INVALID_INPUT");
+  else if (error instanceof mongoose.Error.ValidationError)
+    failure = new ApiError(422, "INVALID_INPUT");
+  else if (error.code === 11000 || error instanceof mongoose.Error.VersionError)
+    failure = new ApiError(409, "CONFLICT");
+  else if (error.status === 413) failure = new ApiError(413, "BODY_TOO_LARGE");
+  else if (error.status === 415)
+    failure = new ApiError(415, "UNSUPPORTED_MEDIA");
+  else if (error.status === 400) failure = new ApiError(400, "INVALID_JSON");
+  else if (!redis.isReady || mongoose.connection.readyState !== 1)
+    failure = new ApiError(503, "UNAVAILABLE");
+  else console.error("Unhandled error", res.locals.requestId, error.name);
+  const fields =
+    error instanceof ZodError
+      ? error.issues.map((issue) => issue.path.join("."))
+      : [];
+  res
+    .status(failure.status)
+    .json({
+      error: { code: failure.code, message: failure.message, fields },
+      meta: { requestId: res.locals.requestId },
+    });
+};
+app.use(errors);
