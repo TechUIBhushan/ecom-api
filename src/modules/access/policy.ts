@@ -58,7 +58,11 @@ export async function authenticate(header: string | undefined, write: boolean) {
     : await Session.findOne(filter);
   if (!session) throw new ApiError(401, "SESSION_EXPIRED");
   const account = requireValue<Account>(
-    await User.findOne({ _id: claims.sub, ...active }).select("+totpCipher"),
+    await User.findOne({
+      _id: claims.sub,
+      verifiedAt: { $ne: null },
+      ...active,
+    }).select("+totpCipher"),
     401,
     "ACCOUNT_UNAVAILABLE",
   );

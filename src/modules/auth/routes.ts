@@ -58,6 +58,7 @@ route(
       !(await argon2.verify(account.passwordHash, input.password))
     )
       throw new ApiError(401, "INVALID_CREDENTIALS");
+    if (!account.verifiedAt) throw new ApiError(403, "VERIFY_EMAIL_FIRST");
     if (account.totpCipher)
       return {
         status: 202,
@@ -110,9 +111,11 @@ route(
   "post",
   "/auth/verify-email",
   "public",
-  z.strictObject({ token }),
+  z.strictObject({ token, password }),
   async (input) => {
     const account = await consume(input.token, "VERIFY");
+    await checkPassword(account, input.password);
+    await revokeAll(account);
     account.verifiedAt = new Date();
     await account.save();
     return { status: 200, data: { verified: true } };

@@ -57,7 +57,7 @@ async function register(address = email()) {
   });
   expect(user.passwordHash).toBeUndefined();
   const { token } = await message(address, "VERIFY");
-  await call("post", "/auth/verify-email", 200, { token });
+  await call("post", "/auth/verify-email", 200, { token, password });
   return user;
 }
 const login = (address, status = 200) =>
@@ -71,13 +71,18 @@ test("registration, SMTP, verification, password recovery and session invalidati
     password,
   });
   const first = await message(address, "VERIFY");
+  await login(address, 403);
   await deliverNext();
   expect(await message(address, "VERIFY")).toBeUndefined();
   await call("post", "/auth/resend-verification", 202, { email: address });
-  await call("post", "/auth/verify-email", 422, { token: first.token });
+  await call("post", "/auth/verify-email", 422, {
+    token: first.token,
+    password,
+  });
   const { token } = await message(address, "VERIFY");
-  await call("post", "/auth/verify-email", 200, { token });
-  await call("post", "/auth/verify-email", 422, { token });
+  await call("post", "/auth/verify-email", 401, { token, password: random() });
+  await call("post", "/auth/verify-email", 200, { token, password });
+  await call("post", "/auth/verify-email", 422, { token, password });
   const { accessToken } = await login(address);
   await call("post", "/auth/forgot-password", 202, { email: address });
   const reset = await message(address, "RESET");

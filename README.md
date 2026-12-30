@@ -35,7 +35,7 @@ unset ADMIN_PASSWORD ADMIN_EMAIL
 
 ## Authentication and authorization
 
-1. POST `/api/v1/auth/register` with name, email and password. POST the emailed token as JSON to `/api/v1/auth/verify-email`.
+1. POST `/api/v1/auth/register` with name, email and password. POST the emailed token and your registration password as JSON to `/api/v1/auth/verify-email`.
 2. POST email and password to `/api/v1/auth/login`. Send the accessToken in the Authorization header as Bearer. When login returns 202, POST challengeToken and the six-digit authenticator code to `/api/v1/auth/2fa/verify` instead to obtain credentials.
 3. Access JWTs last up to 15 minutes. Each session expires after 30 days. Send refreshToken to `/api/v1/auth/refresh-token` once and store its replacement. Serialize refresh calls per session. Reusing a consumed refresh credential revokes that session.
 4. To enroll, POST password with bearer auth to `/api/v1/auth/2fa/enable`. Import the returned URI into an authenticator and POST code with bearer auth to the verification endpoint within ten minutes. Enrollment, removal and password changes require a fresh login afterward. Verification tokens last one day, reset tokens 30 minutes and login challenges five minutes.

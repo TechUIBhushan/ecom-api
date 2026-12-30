@@ -27,7 +27,10 @@ export async function deliverNext() {
         subject +
         " using POST /api/v1/auth/" +
         action +
-        " with this single-use token:\n" +
+        (verify
+          ? " with your registration password and"
+          : " with your new password and") +
+        " this single-use token:\n" +
         token,
     });
     await Mail.deleteOne(filter);
