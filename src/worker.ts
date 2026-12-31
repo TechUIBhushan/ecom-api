@@ -22,7 +22,12 @@ async function main() {
     const dispatched = await dispatchNext();
     const delivered = await deliverNext();
     if (Date.now() >= nextHeartbeat) {
-      await heartbeat();
+      try {
+        await heartbeat();
+      } catch {
+        // MongoDB jobs can continue while Redis reconnects.
+        console.error("Worker heartbeat unavailable");
+      }
       nextHeartbeat = Date.now() + 10000;
     }
     if (!dispatched && !delivered) await wait(1000);
