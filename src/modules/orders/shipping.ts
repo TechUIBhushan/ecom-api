@@ -104,7 +104,12 @@ route(
       store: store._id,
     });
     if (!shipment) throw new ApiError(404, "SHIPMENT_NOT_FOUND");
-    await advanceShipment(shipment, input.status, new Date());
+    // Manual transit updates preserve the last carrier timestamp for webhook ordering.
+    const eventAt =
+      shipment.provider === "local" && input.status === "IN_TRANSIT"
+        ? shipment.eventAt
+        : new Date();
+    await advanceShipment(shipment, input.status, eventAt);
     return { status: 200, data: view(shipment.toObject()) };
   },
 );

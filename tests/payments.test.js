@@ -342,6 +342,14 @@ test("shipping orders events chronologically and returns enter inspection before
   );
   expect((await Shipment.findById(shipment.id)).status).toBe("SHIPPED");
   const delivered = ship("DELIVERED");
+  const manual = await http(
+    seller,
+    "patch",
+    base + "/shipments/" + shipment.id,
+    200,
+    { status: "IN_TRANSIT" },
+  );
+  expect(manual.eventAt).toBe(shipment.eventAt);
   await Promise.all([hook("shipping", delivered), hook("shipping", delivered)]);
   await hook("shipping", ship("IN_TRANSIT"));
   expect((await Shipment.findById(shipment.id)).status).toBe("DELIVERED");
