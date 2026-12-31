@@ -1,3 +1,28 @@
+x-app: &app
+  profiles: ["app"]
+  image: ecom-api:local
+  build: .
+  environment:
+    NODE_ENV: development
+    JWT_SECRET: ${JWT_SECRET:-}
+    DATA_KEY: ${DATA_KEY:-}
+    LOCAL_PROVIDER_KEY: ${LOCAL_PROVIDER_KEY:-}
+    MAIL_FROM: ${MAIL_FROM:-accounts@example.test}
+    PORT: 3000
+    MONGO_URI: mongodb://mongo:27017/ecom?replicaSet=rs0&directConnection=true
+    REDIS_URL: redis://redis:6379
+    SMTP_URL: smtp://mail:1025
+  depends_on:
+    init:
+      condition: service_completed_successfully
+    mongo:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    mail:
+      condition: service_started
+  restart: unless-stopped
+
 services:
   mongo:
     image: mongo:7
@@ -22,8 +47,23 @@ services:
   redis:
     image: redis:7-alpine
     ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
   mail:
     image: axllent/mailpit:v1.27
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+  api:
+    <<: *app
+    ports: ["127.0.0.1:3000:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/ready').then(res=>process.exit(res.ok?0:1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
 volumes:
   mongo:

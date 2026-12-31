@@ -1,3 +1,4 @@
+import { beginShutdown } from "./platform/health";
 import { app } from "./app";
 import { config } from "./platform/config";
 import { connect, disconnect } from "./platform/database";
@@ -7,7 +8,10 @@ async function start() {
     console.log("Listening on port", config.PORT),
   );
   for (const signal of ["SIGINT", "SIGTERM"])
-    process.once(signal, () => server.close(() => void disconnect()));
+    process.once(signal, () => {
+      beginShutdown();
+      server.close(() => void disconnect());
+    });
 }
 start().catch(async () => {
   console.error("Cannot start API");

@@ -41,6 +41,7 @@ export async function settle(
     { status: "PAID" },
   );
   payment.status = "CAPTURED";
+  payment.capturedAt = new Date();
   payment.refundable = payment.amount;
   await payment.save();
   if (!captured.matchedCount && checkout.status === "PENDING")

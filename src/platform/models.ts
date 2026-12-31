@@ -56,6 +56,7 @@ const userSchema = new Schema(
   },
   options,
 );
+userSchema.index({ createdAt: 1 });
 userSchema.index({ status: 1, createdAt: -1 });
 export const User = model("User", userSchema);
 export type Account = InstanceType<typeof User>;
@@ -113,6 +114,7 @@ const auditSchema = new Schema(
   },
   options,
 );
+auditSchema.index({ createdAt: -1, _id: -1 });
 auditSchema.index({ actor: 1, createdAt: -1 });
 auditSchema.index({ store: 1, createdAt: -1 });
 export const Audit = model("Audit", auditSchema);

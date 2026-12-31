@@ -49,7 +49,11 @@ export async function dispatchNext() {
       if (!order) throw new Error("Missing order");
       const update = await Refund.updateOne(
         { _id: refund._id, status: { $in: ["PENDING", "FAILED"] } },
-        { status: "SETTLED", providerRef: receipt.providerRef },
+        {
+          status: "SETTLED",
+          settledAt: new Date(),
+          providerRef: receipt.providerRef,
+        },
       );
       if (!update.matchedCount) throw new Error("Unexpected refund state");
       await Audit.create({

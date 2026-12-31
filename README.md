@@ -1,8 +1,10 @@
 # ecom-api
 
-Phase 6 brings the API to 124 operations under `/api/v1`, including payments, refunds, returns and notifications.
+Express and TypeScript API for multi-store checkout, inventory, payments, returns and reporting. All 131 operations use the `/api/v1` base path.
 
-## Local setup
+[Architecture and transaction rules](docs/design/architecture.md) · [Collection design, ER diagram and indexes](docs/design/collections.md) · [Endpoint table with permissions and errors](docs/design/endpoints.md)
+
+## Local setup with Node.js on the host
 
 Use Node.js 24, npm and Docker Compose. Start from a fresh checkout. The command below creates a local environment once. Keep the same keys across restarts so queued email and enrolled TOTP secrets remain readable.
 
@@ -33,6 +35,27 @@ ADMIN_EMAIL="$ADMIN_EMAIL" ADMIN_PASSWORD="$ADMIN_PASSWORD" npm run seed
 unset ADMIN_PASSWORD ADMIN_EMAIL
 ```
 
+## Run the full stack with Docker Compose
+
+Generate the environment file once using the Node snippet above. If the API and worker are running on the host, stop both before switching. Use the `app` profile to build a shared non-root image and start both processes alongside MongoDB, Redis and Mailpit.
+
+```sh
+docker compose --profile app up -d --build --wait
+curl -fsS http://127.0.0.1:3000/api/v1/ready
+```
+
+For container seeding, read the same administrator values as above in Bash and run the following in place of the host seed command.
+
+```sh
+export ADMIN_EMAIL ADMIN_PASSWORD
+docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD -e SEED_CATALOG=true api npm run seed
+unset ADMIN_EMAIL ADMIN_PASSWORD
+```
+
+Run the simulator and retry commands below inside the API container by prefixing them with `docker compose exec api`. Stop the stack with `docker compose --profile app down`. The MongoDB volume persists across restarts.
+
+The Compose profile uses development mode for the signed simulator. The standalone image defaults to production mode. Supply runtime connection URLs and independent keys, start the API with the default command and start a second container with `node dist/worker.js`. Use TLS, authenticated services, redundant replica members, backups and a real SMTP provider for production. Live payment and carrier adapters remain integration work.
+
 ## Authentication and authorization
 
 1. POST `/api/v1/auth/register` with name, email and password. POST the emailed token and your registration password as JSON to `/api/v1/auth/verify-email`.
@@ -51,8 +74,8 @@ For local sample data, add `SEED_CATALOG=true` to the administrator seed command
 2. Owners and managers can prepare products before approval. Clerks can list the catalog. Staff lists include live variants and their IDs even before approval. Global administrators use stores.write to PATCH `/admin/stores/{id}/status` with ACTIVE or SUSPENDED. Public reads require ACTIVE. Suspension disables store writes. Archive products before deleting a store.
 3. Users with catalog.write maintain categories and brands. To create a product POST name, description, brandId, categoryId and integer taxBps (0–10000) to `/stores/{storeId}/products`. Add variants with sku, label and integer price in paise. Each product embeds up to ten HTTPS image references. Variants, staff and reviews use separate collections. Live SKUs are unique within a store.
 4. Search public products with q, storeId, categoryId and brandId. Product lists also support name and -name sorting. Store-scoped paths derive the store from the URL. Soft deletion preserves history, and products with available, reserved or inspection units cannot be retired.
-5. A delivered order containing the product qualifies its buyer for one active review. Public reads filter hidden reviews. Authors can edit rating and body. Replacement reviews inherit the previous moderation decision, including after deletion. Only reviews.write can change visibility.
-6. Owners and managers can request `/stores/{storeId}/dashboard` with UTC from (inclusive) and to (exclusive) timestamps. orders counts all orders created in the range. netSales sums confirmed through delivered order totals in paise, excluding cancelled and returned orders. lowStockCount counts current warehouse balances at or below threshold. Inventory writes update low-stock counts immediately. Sales and purchase checks depend on order data from Phase 5.
+5. A delivered or returned order containing the product qualifies its buyer for one active review. Public reads filter hidden reviews. Authors can edit rating and body. Replacement reviews inherit the previous moderation decision, including after deletion. Only reviews.write can change visibility.
+6. Owners and managers can request `/stores/{storeId}/dashboard` with UTC from (inclusive) and to (exclusive) timestamps. orders counts all orders created in the range. netSales sums confirmed through delivered order totals in paise, excluding cancelled and returned orders. lowStockCount counts current warehouse balances at or below threshold. Inventory writes update low-stock counts immediately.
 
 ## Inventory
 
@@ -83,6 +106,13 @@ The inventory module stores one balance per store, variant and warehouse. Checko
 5. Buyers can request a whole-order return within seven days of delivery using `POST /orders/{id}/returns`. Store managers approve or reject a request, then mark approved requests received. Receipt moves units to inspection at their original warehouses. Managers submit `POST /stores/{storeId}/returns/{id}/refund` with an `Idempotency-Key` after receipt. Buyers can check refund status through `GET /returns/{id}` and receive settlement notifications.
 6. The worker also processes refunds for paid cancellations and late captures. It retries provider jobs with the same merchant reference and logs the job ID when a job exhausts retries. Allocated amounts stay reserved. After fixing the underlying issue, run `npm run payments:retry -- <jobId>` to requeue the same job.
 
+## Admin reports and system probes
+
+- `GET /admin/orders` and `GET /admin/audit-logs` support cursor pagination and UTC creation-time ranges. They require `orders.read` and `audit.read` respectively.
+- The three reports require `reports.read`. Sales and customer ranges include `from` and exclude `to`. Sales count captures and settled refunds in paise in the periods when they occurred. Historical payments without capture timestamps use creation time, and older settled refunds use last update time. A store filter includes only that store’s share. Net sales can be negative.
+- Customers count registrations and distinct buyers with paid checkouts in the interval. Repeat buyers completed at least two checkouts in that interval. A split checkout counts once. Inventory uses current active balances and counts a balance as low when available units are at or below its threshold.
+- `GET /health` checks process liveness. `GET /ready` requires a writable replica-set primary, expected indexes, Redis and a worker heartbeat within 45 seconds. The worker refreshes its heartbeat every ten seconds during normal operation. Both probes are under `/api/v1`.
+
 ## Tests and layout
 
 Run `npm test` with the Compose dependencies running. It compiles TypeScript and runs Jest with Supertest against a random local test database on the real replica set, Redis DB 14 and local SMTP. Tests drop their database on completion. The test mail is delivered to Mailpit.
@@ -91,5 +121,3 @@ Run `npm test` with the Compose dependencies running. It compiles TypeScript and
 * `src/modules/auth` manages Argon2id passwords, JWTs, hashed one-time tokens, TOTP and encrypted email jobs. The worker leases one job at a time. Failed delivery retries up to eight attempts, after which the record stays available for investigation.
 * `src/modules/users` scopes session and address queries by owner and soft-deletes profiles and addresses.
 * `src/modules/access` manages permissions and roles. Role and permission links are bounded ObjectId arrays. Separate sessions, tokens, addresses and audit records grow independently. Expiry checks are immediate, with TTL indexes for eventual cleanup.
-
-This Compose configuration runs development dependencies. The API and worker run on the host. The remaining admin endpoints and deployment packaging are scheduled for Phase 7.
