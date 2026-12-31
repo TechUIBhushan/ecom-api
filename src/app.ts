@@ -25,6 +25,8 @@ import "./modules/payments/routes";
 import "./modules/payments/webhooks";
 import "./modules/returns/routes";
 import "./modules/notifications/routes";
+import "./modules/admin/routes";
+import "./modules/admin/system";
 
 export const app = express();
 app.use(helmet());

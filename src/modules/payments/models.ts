@@ -12,6 +12,7 @@ const paymentSchema = new Schema(
     amount: money,
     currency,
     refundable: money,
+    capturedAt: Date,
     status: {
       type: String,
       enum: ["INITIATED", "CAPTURED", "FAILED"],
@@ -20,6 +21,7 @@ const paymentSchema = new Schema(
   },
   options,
 );
+paymentSchema.index({ status: 1, capturedAt: 1 });
 paymentSchema.index({ checkout: 1 }, { unique: true });
 paymentSchema.index({ merchantRef: 1 }, { unique: true });
 paymentSchema.index(
@@ -35,6 +37,7 @@ export const Payment = model("Payment", paymentSchema);
 const refundSchema = new Schema(
   {
     payment: reference("Payment"),
+    settledAt: Date,
     returnRequest: { ...reference("ReturnRequest"), required: false },
     providerRef: { type: String, maxlength: 200 },
     order: reference("Order"),
@@ -49,6 +52,7 @@ const refundSchema = new Schema(
   },
   options,
 );
+refundSchema.index({ status: 1, settledAt: 1 });
 refundSchema.index({ order: 1 }, { unique: true });
 refundSchema.index({ merchantRef: 1 }, { unique: true });
 refundSchema.index({ payment: 1, status: 1 });

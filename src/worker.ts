@@ -1,3 +1,4 @@
+import { heartbeat } from "./platform/health";
 import { dispatchNext } from "./modules/payments/jobs";
 import { expireHolds } from "./modules/orders/cancellation";
 import { setTimeout as wait } from "node:timers/promises";
@@ -11,6 +12,7 @@ async function main() {
     process.once(signal, () => {
       running = false;
     });
+  let nextHeartbeat = 0;
   let nextExpiryScan = 0;
   while (running) {
     if (Date.now() >= nextExpiryScan) {
@@ -19,6 +21,10 @@ async function main() {
     }
     const dispatched = await dispatchNext();
     const delivered = await deliverNext();
+    if (Date.now() >= nextHeartbeat) {
+      await heartbeat();
+      nextHeartbeat = Date.now() + 10000;
+    }
     if (!dispatched && !delivered) await wait(1000);
   }
 }
