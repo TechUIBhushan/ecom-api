@@ -1,24 +1,8 @@
-import { model, Schema, Types } from "mongoose";
+import { Types } from "mongoose";
 
 import { Balance, lowStock } from "../inventory/models";
 
-const objectId = Schema.Types.ObjectId;
-const readOptions = { autoCreate: false, autoIndex: false };
-const Orders = model(
-  "OrderProjection",
-  new Schema(
-    {
-      store: objectId,
-      user: objectId,
-      status: String,
-      createdAt: Date,
-      total: Number,
-      lines: [{ product: objectId, warehouse: objectId }],
-    },
-    readOptions,
-  ),
-  "orders",
-);
+import { Order as Orders } from "../orders/models";
 export function purchased(user: Types.ObjectId, product: Types.ObjectId) {
   return Orders.exists({ user, "lines.product": product, status: "DELIVERED" });
 }

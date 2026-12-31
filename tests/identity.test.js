@@ -267,7 +267,7 @@ test("strict input, error envelope, OpenAPI operation count and throttling", asy
     .expect(422);
   expect(response.body.error.code).toBe("INVALID_INPUT");
   const spec = await api.get("/openapi.json").expect(200);
-  expect(Object.values(spec.body.paths).flatMap(Object.keys)).toHaveLength(81);
+  expect(Object.values(spec.body.paths).flatMap(Object.keys)).toHaveLength(110);
   const address = email();
   await redis.set(
     "auth:email:/auth/forgot-password:" + throttleId(address),

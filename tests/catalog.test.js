@@ -196,9 +196,17 @@ test("dashboard and verified reviews respect ownership, delivery, moderation and
     total: 12345,
     createdAt: new Date("2026-01-02"),
   };
-  await orders.insertOne({ ...order, status: "CANCELLED" });
+  await orders.insertOne({
+    ...order,
+    checkout: objectId(),
+    status: "CANCELLED",
+  });
   await http(other, "post", reviews, 403, data);
-  await orders.insertOne({ ...order, status: "DELIVERED" });
+  await orders.insertOne({
+    ...order,
+    checkout: objectId(),
+    status: "DELIVERED",
+  });
   const review = await http(other, "post", reviews, 201, data);
   await http(other, "post", reviews, 409, data);
   await http(owner, "patch", "/reviews/" + review.id, 404, { rating: 1 });

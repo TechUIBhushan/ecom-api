@@ -192,3 +192,22 @@ export async function release(
     session,
   );
 }
+
+export async function dispatch(
+  session: ClientSession,
+  key: StockKey,
+  quantity: number,
+  operation: string,
+  actor: Id,
+) {
+  if (!session.inTransaction())
+    throw new Error("Dispatch requires a transaction");
+  if (!Number.isSafeInteger(quantity) || quantity <= 0)
+    throw new ApiError(422, "INVALID_QUANTITY");
+  return changeStock(
+    key,
+    { operation, actor, kind: "DISPATCH", reason: "Shipment dispatched" },
+    { available: 0, reserved: -quantity, inspection: 0 },
+    session,
+  );
+}

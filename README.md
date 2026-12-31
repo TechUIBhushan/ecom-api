@@ -1,6 +1,6 @@
 # ecom-api
 
-Phase 4 brings the API to 81 operations under `/api/v1`, covering identity, global permissions, store membership, catalog, reviews and inventory.
+Phase 5 brings the API to 110 operations under `/api/v1`, covering identity, global permissions, store membership, catalog, reviews, inventory, cart, orders and shipping.
 
 ## Local setup
 
@@ -22,7 +22,7 @@ npm run build
 npm start
 ```
 
-Wait for MongoDB to report healthy before starting Node. Compose initializes a persistent single-member rs0 and binds development services to loopback. Node connects directly to the published member. In a second terminal run `npm run worker` for SMTP delivery. Open [Mailpit](http://localhost:8025) for local verification and reset tokens. The [Swagger UI](http://localhost:3000/docs/) and [OpenAPI document](http://localhost:3000/openapi.json) are generated from route registration and request validators. Stop Node processes with Ctrl+C and use `docker compose down` to stop dependencies.
+Wait for MongoDB to report healthy before starting Node. Compose initializes a persistent single-member rs0 and binds development services to loopback. Node connects directly to the published member. In a second terminal run `npm run worker` for SMTP delivery and automatic checkout expiry. Open [Mailpit](http://localhost:8025) for local verification and reset tokens. The [Swagger UI](http://localhost:3000/docs/) and [OpenAPI document](http://localhost:3000/openapi.json) are generated from route registration and request validators. Stop Node processes with Ctrl+C and use `docker compose down` to stop dependencies.
 
 To bootstrap an administrator, run these commands in Bash after building. Choose a fresh email and a password of 12–128 characters. Repeating the seed synchronizes permission definitions and preserves existing administrator credentials. The seed rejects an existing ordinary account.
 
@@ -65,6 +65,17 @@ Under `/api/v1/stores/{storeId}`, staff can read inventory. Owners and managers 
 
 The inventory module stores one balance per store, variant and warehouse. Checkout callers pass a transaction session to `reserve` and `release`. A reservation selects the first warehouse by ID with enough available units for the entire line. The operation ID identifies one order with one line per variant. Unique movement keys prevent duplicate releases from consuming another hold.
 
+## Cart and checkout
+
+1. Add a variant with `POST /cart/items` using variantId and quantity. Each cart holds up to 100 distinct variants, with up to 999 units each. Merge guest items via `POST /cart/merge` using the version from `GET /cart`. A stale version returns 409. If a saved variant becomes unavailable, `GET /cart` returns 409 with code `UNAVAILABLE_LINE` and the affected cart item IDs in `error.fields`. Remove each via `DELETE /cart/items/{itemId}` to keep the remaining items. The wishlist stores product IDs independently.
+2. Owners and managers create store coupons at `/stores/{storeId}/coupons` with code, discountBps and UTC startsAt and endsAt timestamps. Apply one coupon to the cart using storeId and code at `POST /cart/coupon`. The server rounds the store discount half up and assigns remaining paise by largest fractional share, breaking ties by variant ID. Tax rounds half up per discounted line.
+3. Get standard delivery fees via `GET /checkout/shipping-options?addressId=...`. Send addressId and shippingOption set to `STANDARD` to `POST /checkout/preview`. Shipping is charged once per store. A checkout can include up to 10 stores.
+4. Send those same fields plus the returned version and fingerprint to `POST /orders` with a unique `Idempotency-Key` header (1–128 characters). Reuse the same key and payload on retry. A changed quote or conflicting key returns 409. Placement atomically clears the cart, reserves each line in one warehouse and creates one pending order per store. Use checkoutId to filter `GET /orders`.
+5. Unpaid cancellation at `POST /orders/{id}/cancel` requires a reason and an `Idempotency-Key`. It releases the entire checkout. The worker scans every 30 seconds for pending checkouts past their 15-minute deadline. A confirmed order can be cancelled separately until packing, which allocates its refund against the captured payment.
+6. Store staff pack confirmed orders, create one shipment with provider and tracking, and update it to IN_TRANSIT or DELIVERED. Dispatch consumes reserved stock. Customer invoices use saved product, pricing and address snapshots. Reordering uses current prices, availability and cart version.
+
+Payment capture and refund dispatch arrive in Phase 6. Phase 5 tests use captured payment fixtures for paid cancellation, invoice and fulfillment paths.
+
 ## Tests and layout
 
 Run `npm test` with the Compose dependencies running. It compiles TypeScript and runs Jest with Supertest against a random local test database on the real replica set, Redis DB 14 and local SMTP. Tests drop their database on completion. The test mail is delivered to Mailpit.
@@ -74,4 +85,4 @@ Run `npm test` with the Compose dependencies running. It compiles TypeScript and
 * `src/modules/users` scopes session and address queries by owner and soft-deletes profiles and addresses.
 * `src/modules/access` manages permissions and roles. Role and permission links are bounded ObjectId arrays. Separate sessions, tokens, addresses and audit records grow independently. Expiry checks are immediate, with TTL indexes for eventual cleanup.
 
-This Compose configuration runs development dependencies. The API and worker run on the host. Checkout, payments and deployment packaging follow in later phases.
+This Compose configuration runs development dependencies. The API and worker run on the host. Payments, returns, remaining admin endpoints and deployment packaging follow in later phases.

@@ -7,6 +7,7 @@ import {
   PermissionCode,
 } from "../modules/access/policy";
 import { authorizeStore, StoreAccess } from "../modules/stores/policy";
+import { runOnce } from "./idempotency";
 import { ApiError } from "./errors";
 import { Audit } from "./models";
 import { redis } from "./database";
@@ -39,7 +40,12 @@ export function reply(res: Response, status: number, data?: unknown) {
   });
 }
 type Identity = Awaited<ReturnType<typeof authenticate>>;
-type Context = { req: Request; res: Response; resourceId?: string };
+type Context = {
+  req: Request;
+  res: Response;
+  resourceId?: string;
+  transaction?: mongoose.ClientSession;
+};
 type Access = "public" | "self" | PermissionCode | StoreAccess;
 type StoreContext = { store: Awaited<ReturnType<typeof authorizeStore>> };
 function isStoreAccess(access: Access): access is StoreAccess {
@@ -72,6 +78,7 @@ export function route<T extends z.ZodType, A extends Access>(
       (A extends "public" ? object : Identity) &
       (A extends StoreAccess ? StoreContext : object),
   ) => Promise<Result>,
+  keyed = false,
 ) {
   const specPath = path.replace(/:(\w+)/g, "{$1}");
   const input = z.toJSONSchema(schema, { io: "input" });
@@ -84,6 +91,13 @@ export function route<T extends z.ZodType, A extends Access>(
       schema: z.toJSONSchema(id),
     }),
   );
+  if (keyed)
+    parameters.push({
+      in: "header",
+      name: "Idempotency-Key",
+      required: true,
+      schema: { type: "string", minLength: 1, maxLength: 128 },
+    });
   if (method === "get")
     for (const [name, property] of Object.entries(input.properties ?? {}))
       parameters.push({ name, in: "query", schema: property });
@@ -131,7 +145,7 @@ export function route<T extends z.ZodType, A extends Access>(
           12,
         );
     }
-    const execute = async () => {
+    const execute = async (transaction?: mongoose.ClientSession) => {
       const identity =
         access === "public"
           ? undefined
@@ -153,10 +167,20 @@ export function route<T extends z.ZodType, A extends Access>(
         req,
         res,
         resourceId,
+        transaction,
         store,
         ...identity,
       } as Parameters<typeof handler>[1];
-      const result = await handler(data, context);
+      const result =
+        keyed && identity
+          ? await runOnce(
+              identity.account._id,
+              method + " " + path,
+              req.get("Idempotency-Key"),
+              [req.params, data],
+              () => handler(data, context),
+            )
+          : await handler(data, context);
       if (write)
         await Audit.create({
           actor: identity?.account._id,
