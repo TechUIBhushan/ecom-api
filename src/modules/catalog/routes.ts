@@ -1,3 +1,4 @@
+import { Balance } from "../inventory/models";
 import { z } from "zod";
 import { route, field, empty, partial, id } from "../../platform/http";
 import { view } from "../../platform/page";
@@ -111,6 +112,10 @@ route(
       throw new ApiError(409, "STOCK_EXISTS");
     product.deletedAt = new Date();
     await product.save();
+    await Balance.updateMany(
+      { store: store._id, variant: { $in: ids }, deletedAt: null },
+      { deletedAt: product.deletedAt },
+    );
     await Variant.updateMany(filter, { deletedAt: product.deletedAt });
     return { status: 204 };
   },
@@ -167,6 +172,10 @@ route(
     if (await hasStock(store._id, [doc._id]))
       throw new ApiError(409, "STOCK_EXISTS");
     doc.deletedAt = new Date();
+    await Balance.updateMany(
+      { store: store._id, variant: doc._id, deletedAt: null },
+      { deletedAt: doc.deletedAt },
+    );
     await doc.save();
     return { status: 204 };
   },

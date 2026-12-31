@@ -1,3 +1,5 @@
+import { Warehouse } from "../inventory/models";
+import { adjust } from "../inventory/stock";
 import mongoose from "mongoose";
 import { User, active } from "../../platform/models";
 import { Store } from "../stores/models";
@@ -43,12 +45,30 @@ export async function seedCatalog(email: string) {
       description: "Hardcover with 160 dotted pages.",
       taxBps: 1200,
     });
-    await Variant.create({
+    const variant = await Variant.create({
       store: store._id,
       product: product._id,
       sku: "PG-A5-NAVY",
       label: "Navy",
       price: 24900,
     });
+    const warehouse = await Warehouse.create({
+      store: store._id,
+      name: "Main",
+      recipient: "Receiving",
+      phone: "0000000000",
+      line1: "1 Sample Road",
+      city: "Pune",
+      region: "Maharashtra",
+      postalCode: "411001",
+      country: "IN",
+    });
+    await adjust(
+      { store: store._id, warehouse: warehouse._id, variant: variant._id },
+      owner._id,
+      20,
+      "Opening stock",
+      "available",
+    );
   });
 }

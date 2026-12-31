@@ -2,7 +2,14 @@ import { Store, Staff } from "../stores/models";
 import { ApiError } from "../../platform/errors";
 import { z } from "zod";
 import { Address, Session } from "../../platform/models";
-import { route, field, empty, partial, pagination } from "../../platform/http";
+import {
+  address,
+  route,
+  field,
+  empty,
+  partial,
+  pagination,
+} from "../../platform/http";
 import { page, view } from "../../platform/page";
 import { requireValue } from "../../platform/errors";
 import { checkPassword, checkCode, profile } from "../auth/proof";
@@ -96,16 +103,6 @@ route(
   },
 );
 
-const address = {
-  recipient: field(),
-  phone: field(24),
-  line1: field(200),
-  line2: z.string().trim().max(200).optional(),
-  city: field(),
-  region: field(),
-  postalCode: field(16),
-  country: z.string().regex(/^[A-Z]{2}$/),
-};
 const base = "/users/me/addresses";
 route("get", base, "self", list, async (query, { account, res }) => {
   const rows = await page(
