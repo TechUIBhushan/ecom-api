@@ -244,6 +244,17 @@ test("dashboard and verified reviews respect ownership, delivery, moderation and
   });
   expect(await http(null, "get", reviews)).toHaveLength(0);
   await http(other, "delete", "/reviews/" + review.id, 204);
+  const replacement = await http(other, "post", reviews, 201, data);
+  expect(replacement.status).toBe("HIDDEN");
+  expect(await http(null, "get", reviews)).toHaveLength(0);
+  await http(
+    admin,
+    "patch",
+    "/admin/reviews/" + replacement.id + "/status",
+    200,
+    { status: "VISIBLE" },
+  );
+  expect(await http(null, "get", reviews)).toHaveLength(1);
   await balances.insertOne({
     store,
     variant: objectId(sku.id),

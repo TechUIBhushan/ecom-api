@@ -41,7 +41,18 @@ route(
     const product = await publishedProduct(resourceId);
     if (!(await purchased(account._id, product._id)))
       throw new ApiError(403, "PURCHASE_REQUIRED");
+    // Replacing a soft-deleted review must preserve its moderation decision.
+    const previous = await Review.findOne({
+      user: account._id,
+      product: product._id,
+    })
+      .sort({ createdAt: -1, _id: -1 })
+      .select("status deletedAt")
+      .lean();
+    if (previous && !previous.deletedAt)
+      throw new ApiError(409, "REVIEW_EXISTS");
     const review = await Review.create({
+      status: previous?.status ?? "VISIBLE",
       ...input,
       user: account._id,
       product: product._id,
