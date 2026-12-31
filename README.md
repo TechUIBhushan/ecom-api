@@ -1,6 +1,6 @@
 # ecom-api
 
-Phase 5 brings the API to 110 operations under `/api/v1`, covering identity, global permissions, store membership, catalog, reviews, inventory, cart, orders and shipping.
+Phase 6 brings the API to 124 operations under `/api/v1`, including payments, refunds, returns and notifications.
 
 ## Local setup
 
@@ -14,7 +14,7 @@ node <<'JS'
 const fs = require('node:fs')
 const crypto = require('node:crypto')
 const template = fs.readFileSync('.env.example', 'utf8')
-const contents = template.replace(/^(JWT_SECRET|DATA_KEY)=$/gm,
+const contents = template.replace(/^(JWT_SECRET|DATA_KEY|LOCAL_PROVIDER_KEY)=$/gm,
   (_, key) => key + '=' + crypto.randomBytes(32).toString('hex'))
 fs.writeFileSync('.env', contents, { flag: 'wx', mode: 0o600 })
 JS
@@ -22,7 +22,7 @@ npm run build
 npm start
 ```
 
-Wait for MongoDB to report healthy before starting Node. Compose initializes a persistent single-member rs0 and binds development services to loopback. Node connects directly to the published member. In a second terminal run `npm run worker` for SMTP delivery and automatic checkout expiry. Open [Mailpit](http://localhost:8025) for local verification and reset tokens. The [Swagger UI](http://localhost:3000/docs/) and [OpenAPI document](http://localhost:3000/openapi.json) are generated from route registration and request validators. Stop Node processes with Ctrl+C and use `docker compose down` to stop dependencies.
+Wait for MongoDB to report healthy before starting Node. Compose initializes a persistent single-member rs0 and binds development services to loopback. Node connects directly to the published member. In a second terminal run `npm run worker` for SMTP delivery, checkout expiry and payment and refund dispatch. Open [Mailpit](http://localhost:8025) for local verification and reset tokens. The [Swagger UI](http://localhost:3000/docs/) and [OpenAPI document](http://localhost:3000/openapi.json) are generated from route registration and request validators. Stop Node processes with Ctrl+C and use `docker compose down` to stop dependencies.
 
 To bootstrap an administrator, run these commands in Bash after building. Choose a fresh email and a password of 12–128 characters. Repeating the seed synchronizes permission definitions and preserves existing administrator credentials. The seed rejects an existing ordinary account.
 
@@ -74,7 +74,14 @@ The inventory module stores one balance per store, variant and warehouse. Checko
 5. Unpaid cancellation at `POST /orders/{id}/cancel` requires a reason and an `Idempotency-Key`. It releases the entire checkout. The worker scans every 30 seconds for pending checkouts past their 15-minute deadline. A confirmed order can be cancelled separately until packing, which allocates its refund against the captured payment.
 6. Store staff pack confirmed orders, create one shipment with provider and tracking, and update it to IN_TRANSIT or DELIVERED. Dispatch consumes reserved stock. Customer invoices use saved product, pricing and address snapshots. Reordering uses current prices, availability and cart version.
 
-Payment capture and refund dispatch arrive in Phase 6. Phase 5 tests use captured payment fixtures for paid cancellation, invoice and fulfillment paths.
+## Payments, shipping events and returns
+
+1. Start the API and worker with `LOCAL_PROVIDER_KEY` set to an independent 32-byte hex key. The `local` payment and shipping provider is for development and is disabled with `NODE_ENV=production`. A live payment gateway and carrier require their own adapters and credentials.
+2. Send `checkoutId` and `provider: "local"` to `POST /payments/initiate` with an `Idempotency-Key`. The endpoint returns a payment ID and merchant reference. Poll `GET /payments/{id}` until it includes a provider reference.
+3. Run `npm run payments:simulate -- <merchantRef> CAPTURED` or use `FAILED`. The simulator updates its ledger and sends a signed webhook to the local API. Add the final argument `verify` to record the result without sending the webhook, then submit the payment ID and provider reference to `POST /payments/verify` with an `Idempotency-Key`. The API reads the provider outcome before settlement.
+4. Local webhooks use `X-Provider-Timestamp` (Unix seconds within five minutes) and `X-Provider-Signature` (hex HMAC-SHA256 using the decoded key over the UTF-8 prefix `<channel>.local.<timestamp>.` followed by the exact JSON bytes). Shipping events use channel `shipping` and send `eventId`, `tracking`, `status` and UTC `occurredAt` to `POST /webhooks/shipping/local` for shipments created with provider `local`.
+5. Buyers can request a whole-order return within seven days of delivery using `POST /orders/{id}/returns`. Store managers approve or reject a request, then mark approved requests received. Receipt moves units to inspection at their original warehouses. Managers submit `POST /stores/{storeId}/returns/{id}/refund` with an `Idempotency-Key` after receipt. Buyers can check refund status through `GET /returns/{id}` and receive settlement notifications.
+6. The worker also processes refunds for paid cancellations and late captures. It retries provider jobs with the same merchant reference and logs the job ID when a job exhausts retries. Allocated amounts stay reserved. After fixing the underlying issue, run `npm run payments:retry -- <jobId>` to requeue the same job.
 
 ## Tests and layout
 
@@ -85,4 +92,4 @@ Run `npm test` with the Compose dependencies running. It compiles TypeScript and
 * `src/modules/users` scopes session and address queries by owner and soft-deletes profiles and addresses.
 * `src/modules/access` manages permissions and roles. Role and permission links are bounded ObjectId arrays. Separate sessions, tokens, addresses and audit records grow independently. Expiry checks are immediate, with TTL indexes for eventual cleanup.
 
-This Compose configuration runs development dependencies. The API and worker run on the host. Payments, returns, remaining admin endpoints and deployment packaging follow in later phases.
+This Compose configuration runs development dependencies. The API and worker run on the host. The remaining admin endpoints and deployment packaging are scheduled for Phase 7.

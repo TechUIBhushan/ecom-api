@@ -9,6 +9,8 @@
     "build": "tsc",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "worker": "node --env-file-if-exists=.env dist/worker.js",
+    "payments:retry": "node --env-file-if-exists=.env dist/modules/payments/retry.js",
+    "payments:simulate": "node --env-file-if-exists=.env dist/adapters/simulate.js",
     "seed": "node --env-file-if-exists=.env dist/seed.js",
     "test": "npm run build && jest --runInBand"
   },

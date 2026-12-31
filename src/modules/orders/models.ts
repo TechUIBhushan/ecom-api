@@ -139,7 +139,8 @@ const notificationSchema = new Schema(
 );
 notificationSchema.index({ user: 1, key: 1 }, { unique: true });
 notificationSchema.index({ user: 1, readAt: 1, createdAt: -1 });
-const Notification = model("Notification", notificationSchema);
+notificationSchema.index({ user: 1, createdAt: -1, _id: -1 });
+export const Notification = model("Notification", notificationSchema);
 export function notify(order: Purchase) {
   return Notification.create({
     user: order.user,

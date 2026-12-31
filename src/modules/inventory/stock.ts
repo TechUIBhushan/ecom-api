@@ -211,3 +211,25 @@ export async function dispatch(
     session,
   );
 }
+
+export async function receiveReturn(
+  session: ClientSession,
+  key: StockKey,
+  quantity: number,
+  operation: string,
+  actor: Id,
+) {
+  if (!session.inTransaction())
+    throw new Error("Return receipt requires a transaction");
+  return changeStock(
+    key,
+    {
+      operation,
+      actor,
+      kind: "RETURN",
+      reason: "Return received for inspection",
+    },
+    { available: 0, reserved: 0, inspection: quantity },
+    session,
+  );
+}

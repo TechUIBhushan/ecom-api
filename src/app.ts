@@ -21,6 +21,10 @@ import "./modules/cart/coupons";
 import "./modules/orders/checkout";
 import "./modules/orders/routes";
 import "./modules/orders/shipping";
+import "./modules/payments/routes";
+import "./modules/payments/webhooks";
+import "./modules/returns/routes";
+import "./modules/notifications/routes";
 
 export const app = express();
 app.use(helmet());
@@ -30,7 +34,15 @@ app.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
-app.use(express.json({ limit: "32kb" }));
+app.use(
+  express.json({
+    limit: "32kb",
+    verify(req, res, body) {
+      if (req.url?.toLowerCase().startsWith("/api/v1/webhooks/"))
+        (res as express.Response).locals.rawBody = body;
+    },
+  }),
+);
 app.use((req, _res, next) => {
   if (
     (req.headers["transfer-encoding"] ||
@@ -43,7 +55,7 @@ app.use((req, _res, next) => {
 const spec = {
   openapi: "3.1.0",
   info: {
-    title: "Ecom API – Identity, stores, catalog, inventory and orders",
+    title: "Ecom API",
     version: "1.0.0",
   },
   servers: [{ url: "/api/v1" }],

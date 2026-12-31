@@ -1,3 +1,4 @@
+import { verifySignature } from "../adapters/signature";
 import express, { Request, Response } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
@@ -80,6 +81,9 @@ export function route<T extends z.ZodType, A extends Access>(
   ) => Promise<Result>,
   keyed = false,
 ) {
+  const channel = path.startsWith("/webhooks/")
+    ? path.split("/")[2]
+    : undefined;
   const specPath = path.replace(/:(\w+)/g, "{$1}");
   const input = z.toJSONSchema(schema, { io: "input" });
   const parameters: unknown[] = Array.from(
@@ -88,9 +92,20 @@ export function route<T extends z.ZodType, A extends Access>(
       in: "path",
       name: match[1],
       required: true,
-      schema: z.toJSONSchema(id),
+      schema:
+        match[1] === "provider"
+          ? { type: "string", enum: ["local"] }
+          : z.toJSONSchema(id),
     }),
   );
+  if (channel)
+    for (const name of ["X-Provider-Timestamp", "X-Provider-Signature"])
+      parameters.push({
+        in: "header",
+        name,
+        required: true,
+        schema: { type: "string" },
+      });
   if (keyed)
     parameters.push({
       in: "header",
@@ -127,7 +142,10 @@ export function route<T extends z.ZodType, A extends Access>(
     if (write && Object.keys(req.query).length)
       throw new ApiError(400, "UNEXPECTED_QUERY");
     const resourceId = req.params.id as string | undefined;
-    if (Object.values(req.params).some((value) => !id.safeParse(value).success))
+    if (channel) verifySignature(req, channel, res.locals.rawBody);
+    else if (
+      Object.values(req.params).some((value) => !id.safeParse(value).success)
+    )
       throw new ApiError(400, "INVALID_ID");
     const data = schema.parse(write ? (req.body ?? {}) : req.query);
     if (
@@ -195,9 +213,22 @@ export function route<T extends z.ZodType, A extends Access>(
         });
       return result;
     };
-    const result = write
-      ? await mongoose.connection.transaction(execute)
-      : await execute();
+    let result: Result;
+    try {
+      result = write
+        ? await mongoose.connection.transaction(execute)
+        : await execute();
+    } catch (error) {
+      // Concurrent first deliveries can race the unique event insert.
+      if (
+        !channel ||
+        !(error instanceof mongoose.mongo.MongoServerError) ||
+        error.code !== 11000 ||
+        !error.keyPattern?.eventId
+      )
+        throw error;
+      result = await mongoose.connection.transaction(execute);
+    }
     // Replayed refresh tokens must commit revocation before returning 401.
     if (result.failure) throw result.failure;
     reply(res, result.status, result.data);

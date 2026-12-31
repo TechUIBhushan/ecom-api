@@ -9,7 +9,11 @@ import {
 } from "../../platform/http";
 import { ApiError, requireValue } from "../../platform/errors";
 import { page, view } from "../../platform/page";
-import { hasOpenOrders, hasStock } from "../stores/commerce";
+import {
+  hasOpenOrders,
+  hasReturnableStock,
+  hasStock,
+} from "../stores/commerce";
 import { Warehouse, Balance } from "./models";
 
 const base = "/stores/:storeId/warehouses";
@@ -74,7 +78,8 @@ route(
     if (!warehouse) throw new ApiError(404, "WAREHOUSE_NOT_FOUND");
     if (
       (await hasStock(store._id, undefined, warehouse._id)) ||
-      (await hasOpenOrders(store._id, warehouse._id))
+      (await hasOpenOrders(store._id, warehouse._id)) ||
+      (await hasReturnableStock(store._id, { warehouse: warehouse._id }))
     )
       throw new ApiError(409, "WAREHOUSE_IN_USE");
     await Balance.updateMany(

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { route, field, empty, partial, id } from "../../platform/http";
 import { view } from "../../platform/page";
 import { ApiError, requireValue } from "../../platform/errors";
-import { hasStock } from "../stores/commerce";
+import { hasReturnableStock, hasStock } from "../stores/commerce";
 import { Product, Variant } from "./models";
 import { checkReferences } from "./taxonomy";
 import {
@@ -108,7 +108,11 @@ route(
     const ids = (await Variant.find(filter).select("_id").lean()).map(
       (row) => row._id,
     );
-    if (ids.length && (await hasStock(store._id, ids)))
+    if (
+      ids.length &&
+      ((await hasStock(store._id, ids)) ||
+        (await hasReturnableStock(store._id, { variant: { $in: ids } })))
+    )
       throw new ApiError(409, "STOCK_EXISTS");
     product.deletedAt = new Date();
     await product.save();
@@ -169,7 +173,10 @@ route(
       deletedAt: null,
     });
     if (!doc) throw new ApiError(404, "VARIANT_NOT_FOUND");
-    if (await hasStock(store._id, [doc._id]))
+    if (
+      (await hasStock(store._id, [doc._id])) ||
+      (await hasReturnableStock(store._id, { variant: doc._id }))
+    )
       throw new ApiError(409, "STOCK_EXISTS");
     doc.deletedAt = new Date();
     await Balance.updateMany(

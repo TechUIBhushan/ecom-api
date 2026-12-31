@@ -14,6 +14,17 @@ export const config = z
     PORT: z.coerce.number().int().positive().default(3000),
     JWT_SECRET: z.string().regex(/^[a-f0-9]{64}$/),
     DATA_KEY: z.string().regex(/^[a-f0-9]{64}$/),
+    LOCAL_PROVIDER_KEY: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .or(z.literal("").transform(() => undefined))
+      .optional(),
   })
-  .refine((env) => env.DATA_KEY !== env.JWT_SECRET, "Use independent keys")
+  .refine(
+    (env) =>
+      env.DATA_KEY !== env.JWT_SECRET &&
+      env.LOCAL_PROVIDER_KEY !== env.DATA_KEY &&
+      env.LOCAL_PROVIDER_KEY !== env.JWT_SECRET,
+    "Use independent keys",
+  )
   .parse(process.env);
