@@ -180,6 +180,19 @@ test("inventory checks warehouse ownership and excludes archived balances", asyn
     lowStockCount: 1,
   });
 });
+test("store audit history includes admin status changes for that store", async () => {
+  await Audit.collection.insertMany(
+    [store, objectId()].map((id) => ({
+      requestId: String(id),
+      actor: objectId(admin.id),
+      action: "patch /admin/stores/:id/status",
+      resourceId: String(id),
+      createdAt: new Date(),
+    })),
+  );
+  const rows = await http(admin, "get", "/admin/audit-logs?storeId=" + String(store).toUpperCase());
+  expect(rows.map((row) => row.resourceId)).toEqual([String(store)]);
+});
 test("audit filters and cursors retain rows with tied timestamps", async () => {
   const actor = objectId(admin.id);
   await Audit.collection.insertMany(

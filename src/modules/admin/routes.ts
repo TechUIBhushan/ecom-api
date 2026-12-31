@@ -60,7 +60,19 @@ route(
       Audit.find({
         ...where,
         ...range,
-        ...(input.storeId && { store: input.storeId }),
+        // Store status writes identify the store by resourceId. Keep this
+        // alternative separate from the cursor's own $or predicate.
+        ...(input.storeId && {
+          $and: [{
+            $or: [
+              { store: input.storeId },
+              {
+                action: "patch /admin/stores/:id/status",
+                resourceId: new RegExp("^" + input.storeId + "$", "i"),
+              },
+            ],
+          }],
+        }),
         ...(input.actorId && { actor: input.actorId }),
         ...(input.action && { action: input.action }),
       })

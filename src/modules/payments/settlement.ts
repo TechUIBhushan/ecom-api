@@ -10,6 +10,7 @@ export async function settle(
   session: ClientSession,
   payment: Charge,
   intent: InstanceType<typeof LocalIntent>,
+  capturedAt = intent.updatedAt,
 ) {
   if (
     payment.provider !== "local" ||
@@ -41,7 +42,7 @@ export async function settle(
     { status: "PAID" },
   );
   payment.status = "CAPTURED";
-  payment.capturedAt = new Date();
+  payment.capturedAt = capturedAt;
   payment.refundable = payment.amount;
   await payment.save();
   if (!captured.matchedCount && checkout.status === "PENDING")

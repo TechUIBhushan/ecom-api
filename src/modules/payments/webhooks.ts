@@ -57,7 +57,12 @@ route(
       intent.status = event.type;
       await intent.save();
     }
-    await settle(requireValue(transaction, 500), payment, intent);
+    await settle(
+      requireValue(transaction, 500),
+      payment,
+      intent,
+      event.type === "CAPTURED" ? new Date(event.occurredAt) : undefined,
+    );
     return ack;
   },
 );
