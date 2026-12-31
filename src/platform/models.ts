@@ -1,20 +1,14 @@
 import { model, Schema, Types } from "mongoose";
 
-const options = {
-  timestamps: true,
-  strict: "throw",
-  optimisticConcurrency: true,
-} as const;
-const user = {
-  type: Schema.Types.ObjectId,
-  ref: "User",
-  required: true,
-} as const;
-const date = { type: Date, required: true } as const;
-const text = (maxlength = 120) =>
-  ({ type: String, required: true, trim: true, maxlength }) as const;
-const secret = { type: String, select: false } as const;
-const removed = { deletedAt: { type: Date, default: null } };
+import {
+  options,
+  user,
+  date,
+  text,
+  secret,
+  removed,
+  activeUnique,
+} from "./schema";
 const refs = (ref: string, max: number) => ({
   type: [{ type: Schema.Types.ObjectId, ref }],
   validate: (ids: Types.ObjectId[]) =>
@@ -32,10 +26,7 @@ const roleSchema = new Schema(
   { name: text(), permissions: refs("Permission", 100), ...removed },
   options,
 );
-roleSchema.index(
-  { name: 1 },
-  { unique: true, partialFilterExpression: { deletedAt: null } },
-);
+roleSchema.index({ name: 1 }, activeUnique);
 export const Role = model("Role", roleSchema);
 const userSchema = new Schema(
   {
@@ -121,6 +112,7 @@ export const Address = model("Address", addressSchema);
 const auditSchema = new Schema(
   {
     actor: { type: Schema.Types.ObjectId, ref: "User" },
+    store: { type: Schema.Types.ObjectId, ref: "Store" },
     action: text(),
     resourceId: text(),
     requestId: text(),
@@ -128,6 +120,7 @@ const auditSchema = new Schema(
   options,
 );
 auditSchema.index({ actor: 1, createdAt: -1 });
+auditSchema.index({ store: 1, createdAt: -1 });
 export const Audit = model("Audit", auditSchema);
 const mailSchema = new Schema(
   {

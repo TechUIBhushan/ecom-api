@@ -4,6 +4,7 @@ class DatabaseEnvironment extends TestEnvironment {
   async setup() {
     await super.setup();
     this.global.nativeMongoose = require("mongoose");
+    this.global.nativeMongoose.deleteModel(/.*/);
   }
 }
 module.exports = DatabaseEnvironment;

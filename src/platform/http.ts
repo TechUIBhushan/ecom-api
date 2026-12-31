@@ -6,6 +6,7 @@ import {
   authorize,
   PermissionCode,
 } from "../modules/access/policy";
+import { authorizeStore, StoreAccess } from "../modules/stores/policy";
 import { ApiError } from "./errors";
 import { Audit } from "./models";
 import { redis } from "./database";
@@ -39,7 +40,11 @@ export function reply(res: Response, status: number, data?: unknown) {
 }
 type Identity = Awaited<ReturnType<typeof authenticate>>;
 type Context = { req: Request; res: Response; resourceId?: string };
-type Access = "public" | "self" | PermissionCode;
+type Access = "public" | "self" | PermissionCode | StoreAccess;
+type StoreContext = { store: Awaited<ReturnType<typeof authorizeStore>> };
+function isStoreAccess(access: Access): access is StoreAccess {
+  return access.startsWith("store.");
+}
 type Result = { status: number; data?: unknown; failure?: ApiError };
 type Method = "get" | "post" | "patch" | "put" | "delete";
 
@@ -63,7 +68,9 @@ export function route<T extends z.ZodType, A extends Access>(
   schema: T,
   handler: (
     data: z.output<T>,
-    context: Context & (A extends "public" ? object : Identity),
+    context: Context &
+      (A extends "public" ? object : Identity) &
+      (A extends StoreAccess ? StoreContext : object),
   ) => Promise<Result>,
 ) {
   const specPath = path.replace(/:(\w+)/g, "{$1}");
@@ -106,7 +113,7 @@ export function route<T extends z.ZodType, A extends Access>(
     if (write && Object.keys(req.query).length)
       throw new ApiError(400, "UNEXPECTED_QUERY");
     const resourceId = req.params.id as string | undefined;
-    if (resourceId && !id.safeParse(resourceId).success)
+    if (Object.values(req.params).some((value) => !id.safeParse(value).success))
       throw new ApiError(400, "INVALID_ID");
     const data = schema.parse(write ? (req.body ?? {}) : req.query);
     if (
@@ -129,17 +136,37 @@ export function route<T extends z.ZodType, A extends Access>(
         access === "public"
           ? undefined
           : await authenticate(req.get("authorization"), write);
-      if (identity && access !== "self" && access !== "public")
+      let store;
+      if (identity && isStoreAccess(access)) {
+        const storeId = req.params.storeId;
+        if (typeof storeId !== "string")
+          throw new ApiError(400, "STORE_ID_REQUIRED");
+        store = await authorizeStore(identity.account, storeId, access, write);
+      } else if (
+        identity &&
+        access !== "self" &&
+        access !== "public" &&
+        !isStoreAccess(access)
+      )
         await authorize(identity.account, access);
-      const context = { req, res, resourceId, ...identity } as Parameters<
-        typeof handler
-      >[1];
+      const context = {
+        req,
+        res,
+        resourceId,
+        store,
+        ...identity,
+      } as Parameters<typeof handler>[1];
       const result = await handler(data, context);
       if (write)
         await Audit.create({
           actor: identity?.account._id,
+          store: store?._id,
           action: method + " " + path,
-          resourceId: resourceId ?? identity?.account.id ?? "public",
+          resourceId: String(
+            Object.values(req.params).at(-1) ??
+              identity?.account.id ??
+              "public",
+          ),
           requestId: res.locals.requestId,
         });
       return result;

@@ -1,3 +1,4 @@
+import { seedCatalog } from "./modules/catalog/seed";
 import { z } from "zod";
 import { connect, disconnect } from "./platform/database";
 import { seedAccess } from "./modules/access/bootstrap";
@@ -10,6 +11,7 @@ async function run() {
     .parse(process.env.ADMIN_PASSWORD);
   await connect();
   await seedAccess(email, password);
+  if (process.env.SEED_CATALOG === "true") await seedCatalog(email);
 }
 run()
   .catch(() => {
