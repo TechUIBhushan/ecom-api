@@ -57,7 +57,9 @@ route(
       quantity: z.int().positive(),
     })
     .refine(
-      (input) => !objectId(input.fromWarehouseId).equals(input.toWarehouseId),
+      (input) =>
+        input.fromWarehouseId.toLowerCase() !==
+        input.toWarehouseId.toLowerCase(),
     ),
   async (input, { store, account }) => {
     const from = {

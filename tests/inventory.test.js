@@ -153,6 +153,7 @@ test("failed destination credit rolls back source debit and ledger before retry"
     variantId,
   };
   const path = inventory + "/transfers";
+  await http(owner, "post", path, 422, { ...transfer, fromWarehouseId: "abc" });
   await http(owner, "post", path, 422, {
     ...transfer,
     toWarehouseId: main.toUpperCase(),
