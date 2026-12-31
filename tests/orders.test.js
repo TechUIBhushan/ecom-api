@@ -447,3 +447,83 @@ test("checkout rejects eleven stores while the cart stays editable", async () =>
     (await http(buyer, "post", "/checkout/preview", 200, destination)).stores,
   ).toHaveLength(10);
 });
+
+test("pending units accumulate per buyer and variant until cancellation, confirmation or expiry", async () => {
+  const variant = await Variant.create({
+    store: first.store,
+    product: first.product,
+    sku: "BULK",
+    label: "Bulk",
+    price: 10,
+  });
+  const warehouse = await Warehouse.findOne({ store: first.store });
+  const stock = await Balance.create({
+    store: first.store,
+    warehouse: warehouse._id,
+    variant: variant._id,
+    available: 4000,
+  });
+  await add(variant, 600);
+  const initial = (await place(await preview()).expect(201)).body.data;
+  await add(variant, 399);
+  const input = await preview();
+  const attempts = await Promise.all([
+    place(input, "bulk-a"),
+    place(input, "bulk-b"),
+  ]);
+  expect(attempts.map((response) => response.status).sort()).toEqual([
+    201, 409,
+  ]);
+  const winner = attempts.findIndex((response) => response.status === 201);
+  const limit = attempts[winner].body.data;
+  expect(
+    (await place(input, winner === 0 ? "bulk-a" : "bulk-b").expect(201)).body
+      .data,
+  ).toEqual(limit);
+  expect((await Balance.findById(stock.id)).reserved).toBe(999);
+
+  await add(first);
+  await preview();
+  await add(variant);
+  const blocked = await api
+    .post("/api/v1/checkout/preview")
+    .set("Authorization", "Bearer " + buyer.token)
+    .send(destination)
+    .expect(409);
+  expect(blocked.body.error.code).toBe("UNPAID_HOLD_LIMIT");
+  const denied = await place({ ...input, version: input.version + 3 }).expect(
+    409,
+  );
+  expect(denied.body.error.code).toBe("UNPAID_HOLD_LIMIT");
+  expect((await Balance.findById(stock.id)).reserved).toBe(999);
+
+  await http(other, "delete", "/cart", 204);
+  await http(other, "post", "/cart/items", 201, {
+    variantId: variant.id,
+    quantity: 999,
+  });
+  const otherAddress = await http(
+    other,
+    "post",
+    "/users/me/addresses",
+    201,
+    address,
+  );
+  await http(other, "post", "/checkout/preview", 200, {
+    ...destination,
+    addressId: otherAddress.id,
+  });
+
+  await cancel(initial.orderIds[0]).expect(200);
+  await preview();
+  await http(buyer, "delete", "/cart", 204);
+  await add(variant, 999);
+  await http(buyer, "post", "/checkout/preview", 409, destination);
+  await paidFixture(limit);
+  const last = (await place(await preview()).expect(201)).body.data;
+  await add(variant);
+  await http(buyer, "post", "/checkout/preview", 409, destination);
+  await expireHolds(new Date(last.expiresAt));
+  await preview();
+  expect((await Balance.findById(stock.id)).reserved).toBe(399);
+});

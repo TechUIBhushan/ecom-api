@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { route, empty, id, field } from "../../platform/http";
 import { ApiError } from "../../platform/errors";
-import { Coupon } from "./models";
+import { Coupon, quantity as quantityBounds } from "./models";
 import {
   addItems,
   editCart,
@@ -11,7 +11,7 @@ import {
   cartView,
 } from "./service";
 import { Variant } from "../catalog/models";
-const quantity = z.int().min(1).max(999);
+const quantity = z.int().min(quantityBounds.min).max(quantityBounds.max);
 const line = z.strictObject({ variantId: id, quantity });
 route("get", "/cart", "self", empty, async (_, { account }) => ({
   status: 200,
