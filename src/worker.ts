@@ -1,3 +1,4 @@
+import { expireHolds } from "./modules/orders/cancellation";
 import { setTimeout as wait } from "node:timers/promises";
 import { connect, disconnect } from "./platform/database";
 import { deliverNext } from "./modules/auth/mail";
@@ -9,13 +10,18 @@ async function main() {
     process.once(signal, () => {
       running = false;
     });
+  let nextExpiryScan = 0;
   while (running) {
+    if (Date.now() >= nextExpiryScan) {
+      await expireHolds();
+      nextExpiryScan = Date.now() + 30_000;
+    }
     if (!(await deliverNext())) await wait(1000);
   }
 }
 main()
   .catch(() => {
-    console.error("Mail worker stopped unexpectedly");
+    console.error("Worker stopped unexpectedly");
     process.exitCode = 1;
   })
   .finally(disconnect);

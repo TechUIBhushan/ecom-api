@@ -15,6 +15,12 @@ import "./modules/catalog/routes";
 import "./modules/reviews/routes";
 import "./modules/inventory/warehouses";
 import "./modules/inventory/routes";
+import "./modules/cart/routes";
+import "./modules/cart/wishlist";
+import "./modules/cart/coupons";
+import "./modules/orders/checkout";
+import "./modules/orders/routes";
+import "./modules/orders/shipping";
 
 export const app = express();
 app.use(helmet());
@@ -37,7 +43,7 @@ app.use((req, _res, next) => {
 const spec = {
   openapi: "3.1.0",
   info: {
-    title: "Ecom API – Identity, stores, catalog and inventory",
+    title: "Ecom API – Identity, stores, catalog, inventory and orders",
     version: "1.0.0",
   },
   servers: [{ url: "/api/v1" }],

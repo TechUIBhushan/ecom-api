@@ -21,7 +21,7 @@ export const publicList = z.strictObject({
   ...filters,
   storeId: id.optional(),
 });
-type RecordView = import("mongoose").InferSchemaType<typeof Product.schema> & {
+export type RecordView = import("mongoose").InferSchemaType<typeof Product.schema> & {
   _id: Types.ObjectId;
 };
 export function productView(product: RecordView) {
