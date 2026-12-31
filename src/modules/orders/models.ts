@@ -105,6 +105,7 @@ for (const field of [
 ])
   orderSchema.path(field).immutable(true);
 orderSchema.index({ checkout: 1, store: 1 }, { unique: true });
+orderSchema.index({ user: 1, status: 1, "lines.variant": 1 });
 orderSchema.index({ user: 1, createdAt: -1, _id: -1 });
 orderSchema.index({ store: 1, status: 1, createdAt: -1, _id: -1 });
 orderSchema.index({ store: 1, createdAt: -1, _id: -1 });

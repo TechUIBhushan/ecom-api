@@ -5,9 +5,28 @@ import { ApiError, requireValue } from "../../platform/errors";
 import { Address } from "../../platform/models";
 import { digest } from "../../platform/secrets";
 import { readCart, clear } from "../cart/service";
+import { Basket, quantity } from "../cart/models";
 import { priceCart } from "../cart/pricing";
 import { reserve } from "../inventory/stock";
 import { Checkout, Order, notify } from "./models";
+
+// Placement runs after runOnce serializes writes by buyer. An overdue hold
+// still counts until cancellation and stock release commit together.
+async function checkHoldLimit(cart: Basket) {
+  const variants = cart.items.map((item) => item.variant);
+  const match = { "lines.variant": { $in: variants } };
+  const held = await Order.aggregate<{ _id: Types.ObjectId; units: number }>([
+    { $match: { user: cart.user, status: "PENDING", ...match } },
+    { $unwind: "$lines" },
+    { $match: match },
+    { $group: { _id: "$lines.variant", units: { $sum: "$lines.quantity" } } },
+  ]);
+  for (const row of held) {
+    const requested = cart.items.find((item) => item.variant.equals(row._id));
+    if (requested && requested.quantity + row.units > quantity.max)
+      throw new ApiError(409, "UNPAID_HOLD_LIMIT");
+  }
+}
 
 async function quote(user: Types.ObjectId, addressId: string, placing = false) {
   const cart = await readCart(user);
@@ -30,6 +49,7 @@ async function quote(user: Types.ObjectId, addressId: string, placing = false) {
     deletedAt,
     ...address
   } = row;
+  await checkHoldLimit(cart);
   const prices = await priceCart(cart, !placing);
   if (prices.stores.length > 10) throw new ApiError(422, "TOO_MANY_STORES");
   const fingerprint = digest(JSON.stringify([user, _id, address, prices]));
