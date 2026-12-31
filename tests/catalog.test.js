@@ -311,3 +311,21 @@ test("optional catalog seed creates one public store and priced variant on repea
   const detail = await http(null, "get", "/products/" + items[0].id);
   expect(detail.variants.map((variant) => variant.price)).toEqual([24900]);
 });
+
+test("managers can retrieve active variant IDs before store approval", async () => {
+  const base = await createStore(owner, "draft-store", false);
+  await http(owner, "post", base + "/staff", 201, {
+    userId: staff.id,
+    role: "MANAGER",
+  });
+  const item = await http(owner, "post", base + "/products", 201, product);
+  const variants = base + "/products/" + item.id + "/variants";
+  const sku = await http(owner, "post", variants, 201, variant);
+  await http(null, "get", "/products/" + item.id, 404);
+  const [draft] = await http(staff, "get", base + "/products");
+  expect(draft.variants.map((v) => v.id)).toEqual([sku.id]);
+  await http(staff, "delete", variants + "/" + sku.id, 204);
+  expect((await http(staff, "get", base + "/products"))[0].variants).toEqual(
+    [],
+  );
+});

@@ -5,7 +5,7 @@ import { id, field, pagination } from "../../platform/http";
 import { page, view } from "../../platform/page";
 import { ApiError } from "../../platform/errors";
 import { Store } from "../stores/models";
-import { Product } from "./models";
+import { Product, Variant } from "./models";
 
 export const filters = {
   ...pagination,
@@ -30,6 +30,30 @@ export function productView(product: RecordView) {
     images: product.images.map(({ _id, url, alt }) => ({ id: _id, url, alt })),
   };
 }
+export async function withVariants(
+  store: Types.ObjectId,
+  products: RecordView[],
+) {
+  const rows = await Variant.find({
+    store,
+    product: { $in: products.map((item) => item._id) },
+    deletedAt: null,
+  })
+    .sort({ sku: 1 })
+    .lean();
+  const grouped = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const key = String(row.product);
+    const variants = grouped.get(key);
+    if (variants) variants.push(row);
+    else grouped.set(key, [row]);
+  }
+  return products.map((product) => ({
+    ...productView(product),
+    variants: (grouped.get(String(product._id)) ?? []).map(view),
+  }));
+}
+
 export async function listProducts(
   query: z.output<typeof publicList>,
   res: Response,
@@ -71,7 +95,12 @@ export async function listProducts(
       { $limit: limit },
     ]),
   );
-  return { status: 200, data: rows.map(productView) };
+  return {
+    status: 200,
+    data: staffStore
+      ? await withVariants(staffStore, rows)
+      : rows.map(productView),
+  };
 }
 
 export async function publishedProduct(productId?: string) {

@@ -11,6 +11,7 @@ import {
   listProducts,
   productView,
   publishedProduct,
+  withVariants,
 } from "./list";
 import { Types } from "mongoose";
 
@@ -52,17 +53,8 @@ route("get", "/products", "public", publicList, async (query, { res }) =>
 );
 route("get", "/products/:id", "public", empty, async (_, { resourceId }) => {
   const product = await publishedProduct(resourceId);
-  const rows = await Variant.find({
-    store: product.store,
-    product: product._id,
-    deletedAt: null,
-  })
-    .sort({ sku: 1 })
-    .lean();
-  return {
-    status: 200,
-    data: { ...productView(product.toObject()), variants: rows.map(view) },
-  };
+  const [detail] = await withVariants(product.store, [product.toObject()]);
+  return { status: 200, data: detail };
 });
 route(
   "get",
