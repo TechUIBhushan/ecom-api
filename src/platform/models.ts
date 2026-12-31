@@ -1,6 +1,7 @@
 import { model, Schema, Types } from "mongoose";
 
 import {
+  addressFields,
   options,
   user,
   date,
@@ -94,14 +95,7 @@ export const Token = model("Token", tokenSchema);
 const addressSchema = new Schema(
   {
     user,
-    recipient: text(),
-    phone: text(24),
-    line1: text(200),
-    line2: { type: String, maxlength: 200 },
-    city: text(),
-    region: text(),
-    postalCode: text(16),
-    country: { ...text(2), match: /^[A-Z]{2}$/ },
+    ...addressFields,
     ...removed,
   },
   options,

@@ -179,3 +179,14 @@ export function route<T extends z.ZodType, A extends Access>(
     reply(res, result.status, result.data);
   });
 }
+
+export const address = {
+  recipient: field(),
+  phone: field(24),
+  line1: field(200),
+  line2: z.string().trim().max(200).optional(),
+  city: field(),
+  region: field(),
+  postalCode: field(16),
+  country: z.string().regex(/^[A-Z]{2}$/),
+};

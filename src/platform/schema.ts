@@ -27,3 +27,14 @@ export const money = {
 } as const;
 export const reference = (ref: string) =>
   ({ type: Schema.Types.ObjectId, ref, required: true }) as const;
+
+export const addressFields = {
+  recipient: text(),
+  phone: text(24),
+  line1: text(200),
+  line2: { type: String, maxlength: 200 },
+  city: text(),
+  region: text(),
+  postalCode: text(16),
+  country: { ...text(2), match: /^[A-Z]{2}$/ },
+};

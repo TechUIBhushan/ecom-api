@@ -1,6 +1,6 @@
 # ecom-api
 
-Phase 3 brings the API to 70 operations under `/api/v1`, covering identity, global permissions, store membership, catalog and reviews.
+Phase 4 brings the API to 81 operations under `/api/v1`, covering identity, global permissions, store membership, catalog, reviews and inventory.
 
 ## Local setup
 
@@ -45,14 +45,25 @@ List routes accept limit (1–100), sort (createdAt or -createdAt) and a signed 
 
 ## Stores and catalog
 
-For local sample data, add `SEED_CATALOG=true` to the administrator seed command. This creates Sample Stationery with a notebook priced at 24,900 paise. Repeating the command preserves the existing store. To inspect it, query `GET /api/v1/products?q=notebook` and fetch the returned product ID under `/api/v1/products/{id}`.
+For local sample data, add `SEED_CATALOG=true` to the administrator seed command. New sample stores include a notebook priced at 24,900 paise and 20 units at the Main warehouse. Repeating the command preserves the existing store. To inspect it, query `GET /api/v1/products?q=notebook` and fetch the returned product ID under `/api/v1/products/{id}`.
 
 1. A verified user creates a store with `POST /stores` using name, lowercase hyphenated slug and nonnegative shippingFee in paise. The owner can invite verified users by userId as MANAGER or CLERK and change or revoke their membership. An account with a live store cannot be deleted.
 2. Owners and managers can prepare products before approval. Clerks can list the catalog. Staff lists include live variants and their IDs even before approval. Global administrators use stores.write to PATCH `/admin/stores/{id}/status` with ACTIVE or SUSPENDED. Public reads require ACTIVE. Suspension disables store writes. Archive products before deleting a store.
 3. Users with catalog.write maintain categories and brands. To create a product POST name, description, brandId, categoryId and integer taxBps (0–10000) to `/stores/{storeId}/products`. Add variants with sku, label and integer price in paise. Each product embeds up to ten HTTPS image references. Variants, staff and reviews use separate collections. Live SKUs are unique within a store.
 4. Search public products with q, storeId, categoryId and brandId. Product lists also support name and -name sorting. Store-scoped paths derive the store from the URL. Soft deletion preserves history, and products with available, reserved or inspection units cannot be retired.
 5. A delivered order containing the product qualifies its buyer for one active review. Public reads filter hidden reviews. Authors can edit rating and body. Replacement reviews inherit the previous moderation decision, including after deletion. Only reviews.write can change visibility.
-6. Owners and managers can request `/stores/{storeId}/dashboard` with UTC from (inclusive) and to (exclusive) timestamps. orders counts all orders created in the range. netSales sums confirmed through delivered order totals in paise, excluding cancelled and returned orders. lowStockCount counts current warehouse balances at or below threshold. The dashboard and purchase checks read the orders and balances collections. Until the inventory and order phases write those records, an empty database produces zero metrics and no eligible reviews.
+6. Owners and managers can request `/stores/{storeId}/dashboard` with UTC from (inclusive) and to (exclusive) timestamps. orders counts all orders created in the range. netSales sums confirmed through delivered order totals in paise, excluding cancelled and returned orders. lowStockCount counts current warehouse balances at or below threshold. Inventory writes update low-stock counts immediately. Sales and purchase checks depend on order data from Phase 5.
+
+## Inventory
+
+Under `/api/v1/stores/{storeId}`, staff can read inventory. Owners and managers can also write. Suspended stores reject writes.
+
+* Create a warehouse with `POST /warehouses` using a name and the same fields as a profile address. Names are unique among active warehouses in a store. Stock or open orders block deletion.
+* Set a reorder point with `PATCH /inventory/{variantId}` using warehouseId and threshold. This initializes an absent balance at zero. List balances with `GET /inventory` or `GET /inventory/{variantId}`. Filter by warehouseId. The low-stock list at `GET /inventory/low-stock` includes balances where available is at or below threshold.
+* Send warehouseId, variantId, a signed nonzero integer delta and reason to `POST /inventory/adjustments`. The default source is available. With source set to inspection, a positive delta approves inspected units for sale and a negative delta discards them. Both consume inspection stock.
+* Send fromWarehouseId, toWarehouseId, variantId and a positive integer quantity to `POST /inventory/transfers`. The debit, credit and paired movements share one transaction. `GET /inventory/movements` accepts warehouseId, variantId and kind and retains history after retirement.
+
+The inventory module stores one balance per store, variant and warehouse. Checkout callers pass a transaction session to `reserve` and `release`. A reservation selects the first warehouse by ID with enough available units for the entire line. The operation ID identifies one order with one line per variant. Unique movement keys prevent duplicate releases from consuming another hold.
 
 ## Tests and layout
 
@@ -63,4 +74,4 @@ Run `npm test` with the Compose dependencies running. It compiles TypeScript and
 * `src/modules/users` scopes session and address queries by owner and soft-deletes profiles and addresses.
 * `src/modules/access` manages permissions and roles. Role and permission links are bounded ObjectId arrays. Separate sessions, tokens, addresses and audit records grow independently. Expiry checks are immediate, with TTL indexes for eventual cleanup.
 
-This Compose configuration runs development dependencies. The API and worker run on the host. Inventory, checkout, payments and deployment packaging follow in later phases.
+This Compose configuration runs development dependencies. The API and worker run on the host. Checkout, payments and deployment packaging follow in later phases.
