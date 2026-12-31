@@ -31,6 +31,7 @@ async function quote(user: Types.ObjectId, addressId: string, placing = false) {
     ...address
   } = row;
   const prices = await priceCart(cart, !placing);
+  if (prices.stores.length > 10) throw new ApiError(422, "TOO_MANY_STORES");
   const fingerprint = digest(JSON.stringify([user, _id, address, prices]));
   return {
     cart,

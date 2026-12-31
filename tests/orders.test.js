@@ -396,3 +396,54 @@ test("buyers can recover a cart after retirement without losing other lines", as
     { variantId: first.id },
   ]);
 });
+
+test("checkout rejects eleven stores while the cart stays editable", async () => {
+  const source = await Product.findById(first.product);
+  const items = [];
+  for (let i = 0; i < 11; i++) {
+    const store = await Store.create({
+      owner: owner.id,
+      name: "Shop " + i,
+      slug: "shop-" + i,
+      status: "ACTIVE",
+      shippingFee: 0,
+    });
+    const product = await Product.create({
+      store: store.id,
+      category: source.category,
+      brand: source.brand,
+      name: "Notebook",
+      description: "Paper",
+      taxBps: 0,
+    });
+    const variant = await Variant.create({
+      product: product.id,
+      store: store.id,
+      sku: "ONE",
+      label: "Book",
+      price: 100,
+    });
+    const warehouse = await Warehouse.create({
+      ...address,
+      name: "Main",
+      store: store.id,
+    });
+    await Balance.create({
+      store: store.id,
+      warehouse: warehouse.id,
+      variant: variant.id,
+      available: 1,
+    });
+    items.push({ variantId: variant.id, quantity: 1 });
+  }
+  const { version } = await http(buyer, "get", "/cart");
+  const cart = await http(buyer, "post", "/cart/merge", 200, {
+    version,
+    items,
+  });
+  await http(buyer, "post", "/checkout/preview", 422, destination);
+  await http(buyer, "delete", "/cart/items/" + cart.items[0].id, 204);
+  expect(
+    (await http(buyer, "post", "/checkout/preview", 200, destination)).stores,
+  ).toHaveLength(10);
+});
