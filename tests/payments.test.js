@@ -369,6 +369,10 @@ test("shipping orders events chronologically and returns enter inspection before
   const before = await balance();
   await http(seller, "patch", returnPath, 200, { status: "RECEIVED" });
   await http(seller, "patch", returnPath, 409, { status: "RECEIVED" });
+  await http(buyer, "post", "/products/" + variant.product + "/reviews", 201, {
+    rating: 3,
+    body: "The item arrived but did not fit.",
+  });
   expect((await balance()).inspection).toBe(before.inspection + 1);
   expect((await balance()).available).toBe(before.available);
   expect(

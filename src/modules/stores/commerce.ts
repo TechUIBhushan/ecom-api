@@ -5,7 +5,11 @@ import { Balance, lowStock } from "../inventory/models";
 
 import { Order as Orders } from "../orders/models";
 export function purchased(user: Types.ObjectId, product: Types.ObjectId) {
-  return Orders.exists({ user, "lines.product": product, status: "DELIVERED" });
+  return Orders.exists({
+    user,
+    "lines.product": product,
+    status: { $in: ["DELIVERED", "RETURNED"] },
+  });
 }
 export function hasStock(
   store: Types.ObjectId,
