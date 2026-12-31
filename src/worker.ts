@@ -1,3 +1,4 @@
+import { dispatchNext } from "./modules/payments/jobs";
 import { expireHolds } from "./modules/orders/cancellation";
 import { setTimeout as wait } from "node:timers/promises";
 import { connect, disconnect } from "./platform/database";
@@ -16,7 +17,9 @@ async function main() {
       await expireHolds();
       nextExpiryScan = Date.now() + 30_000;
     }
-    if (!(await deliverNext())) await wait(1000);
+    const dispatched = await dispatchNext();
+    const delivered = await deliverNext();
+    if (!dispatched && !delivered) await wait(1000);
   }
 }
 main()

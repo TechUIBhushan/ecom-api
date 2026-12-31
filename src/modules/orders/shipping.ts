@@ -104,20 +104,35 @@ route(
       store: store._id,
     });
     if (!shipment) throw new ApiError(404, "SHIPMENT_NOT_FOUND");
-    if (shipment.status === "DELIVERED" || shipment.status === input.status)
-      throw new ApiError(409, "INVALID_TRANSITION");
-    const order = await orderFor({ store: store._id }, String(shipment.order));
-    if (order.status !== "SHIPPED")
-      throw new ApiError(409, "INVALID_TRANSITION");
-    shipment.status = input.status;
-    shipment.eventAt = new Date();
-    await shipment.save();
-    if (input.status === "DELIVERED") {
-      order.status = "DELIVERED";
-      order.deliveredAt = shipment.eventAt;
-      await order.save();
-      await notify(order);
-    }
+    // Manual transit updates preserve the last carrier timestamp for webhook ordering.
+    const eventAt =
+      shipment.provider === "local" && input.status === "IN_TRANSIT"
+        ? shipment.eventAt
+        : new Date();
+    await advanceShipment(shipment, input.status, eventAt);
     return { status: 200, data: view(shipment.toObject()) };
   },
 );
+
+export async function advanceShipment(
+  shipment: InstanceType<typeof Shipment>,
+  status: "IN_TRANSIT" | "DELIVERED",
+  eventAt: Date,
+) {
+  if (shipment.status === "DELIVERED" || shipment.status === status)
+    throw new ApiError(409, "INVALID_TRANSITION");
+  const order = await orderFor(
+    { store: shipment.store },
+    String(shipment.order),
+  );
+  if (order.status !== "SHIPPED") throw new ApiError(409, "INVALID_TRANSITION");
+  shipment.status = status;
+  shipment.eventAt = eventAt;
+  await shipment.save();
+  if (status === "DELIVERED") {
+    order.status = "DELIVERED";
+    order.deliveredAt = shipment.eventAt;
+    await order.save();
+    await notify(order);
+  }
+}

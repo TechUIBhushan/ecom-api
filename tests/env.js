@@ -11,5 +11,6 @@ Object.assign(process.env, {
   MAIL_FROM: "accounts@example.test",
   JWT_SECRET: random(),
   DATA_KEY: random(),
+  LOCAL_PROVIDER_KEY: random(),
 });
 module.exports = { db, random };

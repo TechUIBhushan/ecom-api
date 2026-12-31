@@ -1,7 +1,7 @@
 import mongoose, { ClientSession, Types } from "mongoose";
 import { ApiError } from "../../platform/errors";
 import { release } from "../inventory/stock";
-import { Payment, Refund } from "../payments/models";
+import { allocateRefund } from "../payments/refunds";
 import { Checkout, Order, Purchase, notify } from "./models";
 
 async function cancelOrder(
@@ -54,25 +54,7 @@ export async function cancel(
   }
   if (order.status !== "CONFIRMED")
     throw new ApiError(409, "INVALID_TRANSITION");
-  const payment = await Payment.findOneAndUpdate(
-    {
-      checkout: order.checkout,
-      user: order.user,
-      status: "CAPTURED",
-      currency: order.currency,
-      refundable: { $gte: order.total },
-    },
-    { $inc: { refundable: -order.total } },
-  );
-  if (!payment) throw new ApiError(409, "REFUND_UNAVAILABLE");
-  await Refund.create({
-    order: order._id,
-    payment: payment._id,
-    merchantRef: "cancel-" + order.id,
-    currency: order.currency,
-    amount: order.total,
-    status: "PENDING",
-  });
+  await allocateRefund(order);
   await cancelOrder(session, order, reason);
   return { orderIds: [order._id], refundStatus: "PENDING" };
 }
