@@ -86,6 +86,7 @@ export async function priceCart(cart: Basket, checkStock = false) {
     .sort({ _id: 1 })
     .lean();
   const grouped = new Map<string, Line[]>();
+  const unavailable: string[] = [];
   for (const item of cart.items) {
     const variant = variants.find((row) => row._id.equals(item.variant));
     const product = products.find((row) => row._id.equals(variant?.product));
@@ -94,8 +95,10 @@ export async function priceCart(cart: Basket, checkStock = false) {
       !product ||
       !product.store.equals(variant.store) ||
       !stores.some((store) => store._id.equals(variant.store))
-    )
-      throw new ApiError(409, "UNAVAILABLE_LINE");
+    ) {
+      unavailable.push(String(item._id));
+      continue;
+    }
     if (
       checkStock &&
       !(await Balance.exists({
@@ -121,6 +124,8 @@ export async function priceCart(cart: Basket, checkStock = false) {
     });
     grouped.set(key, lines);
   }
+  if (unavailable.length)
+    throw new ApiError(409, "UNAVAILABLE_LINE", unavailable);
   const now = new Date();
   const coupon = cart.coupon
     ? await Coupon.findOne({

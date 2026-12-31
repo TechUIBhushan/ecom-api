@@ -79,7 +79,7 @@ const errors: ErrorRequestHandler = (error, req, res, _next) => {
   const fields =
     error instanceof ZodError
       ? error.issues.map((issue) => issue.path.join("."))
-      : [];
+      : failure.fields;
   res.status(failure.status).json({
     error: { code: failure.code, message: failure.message, fields },
     meta: { requestId: res.locals.requestId },

@@ -366,3 +366,33 @@ test("two buyers preview the last unit, only the winner gets a hold, and expiry 
   expect((await Checkout.findById(winner.checkoutId)).status).toBe("CANCELLED");
   await Balance.updateOne({ _id: stock.id }, { available: stock.available });
 });
+
+test("buyers can recover a cart after retirement without losing other lines", async () => {
+  const retired = await Variant.create({
+    store: first.store,
+    product: first.product,
+    sku: "RETIRED",
+    label: "Old",
+    price: 90,
+  });
+  const saved = await add(retired);
+  await add(first);
+  await http(
+    owner,
+    "delete",
+    base + "/products/" + first.product + "/variants/" + retired.id,
+    204,
+  );
+  const { body } = await api
+    .get("/api/v1/cart")
+    .set("Authorization", "Bearer " + buyer.token)
+    .expect(409);
+  expect(body.error).toMatchObject({
+    code: "UNAVAILABLE_LINE",
+    fields: [saved.items[0].id],
+  });
+  await http(buyer, "delete", "/cart/items/" + body.error.fields[0], 204);
+  expect((await http(buyer, "get", "/cart")).items).toMatchObject([
+    { variantId: first.id },
+  ]);
+});
