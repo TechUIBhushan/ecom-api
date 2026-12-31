@@ -10,6 +10,9 @@ import { redis } from "./platform/database";
 import "./modules/auth/routes";
 import "./modules/users/routes";
 import "./modules/access/routes";
+import "./modules/stores/routes";
+import "./modules/catalog/routes";
+import "./modules/reviews/routes";
 
 export const app = express();
 app.use(helmet());
@@ -31,7 +34,7 @@ app.use((req, _res, next) => {
 });
 const spec = {
   openapi: "3.1.0",
-  info: { title: "Ecom API – Identity and access", version: "1.0.0" },
+  info: { title: "Ecom API – Identity, stores and catalog", version: "1.0.0" },
   servers: [{ url: "/api/v1" }],
   paths,
   components: {

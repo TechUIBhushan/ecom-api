@@ -1,6 +1,6 @@
 # ecom-api
 
-Phase 2 implements 32 operations under `/api/v1` for authentication, the current user, addresses, sessions, users, roles and permissions. Store membership and catalog APIs follow in Phase 3.
+Phase 3 brings the API to 70 operations under `/api/v1`, covering identity, global permissions, store membership, catalog and reviews.
 
 ## Local setup
 
@@ -43,6 +43,17 @@ unset ADMIN_PASSWORD ADMIN_EMAIL
 
 List routes accept limit (1–100), sort (createdAt or -createdAt) and a signed cursor from meta.nextCursor. Keep the same filters when paging. Admin user lists support status and exact normalized email. Successful responses carry data and meta.requestId, except empty 204 responses. Errors carry error.code, error.message, error.fields and meta.requestId.
 
+## Stores and catalog
+
+For local sample data, add `SEED_CATALOG=true` to the administrator seed command. This creates Sample Stationery with a notebook priced at 24,900 paise. Repeating the command preserves the existing store. To inspect it, query `GET /api/v1/products?q=notebook` and fetch the returned product ID under `/api/v1/products/{id}`.
+
+1. A verified user creates a store with `POST /stores` using name, lowercase hyphenated slug and nonnegative shippingFee in paise. The owner can invite verified users by userId as MANAGER or CLERK and change or revoke their membership. An account with a live store cannot be deleted.
+2. Owners and managers can prepare products before approval. Clerks can list the catalog. Global administrators use stores.write to PATCH `/admin/stores/{id}/status` with ACTIVE or SUSPENDED. Public reads require ACTIVE. Suspension disables store writes. Archive products before deleting a store.
+3. Users with catalog.write maintain categories and brands. To create a product POST name, description, brandId, categoryId and integer taxBps (0–10000) to `/stores/{storeId}/products`. Add variants with sku, label and integer price in paise. Each product embeds up to ten HTTPS image references. Variants, staff and reviews use separate collections. Live SKUs are unique within a store.
+4. Search public products with q, storeId, categoryId and brandId. Product lists also support name and -name sorting. Store-scoped paths derive the store from the URL. Soft deletion preserves history, and products with available, reserved or inspection units cannot be retired.
+5. A delivered order containing the product qualifies its buyer for one active review. Public reads filter hidden reviews. Authors can edit rating and body. Only reviews.write can change visibility.
+6. Owners and managers can request `/stores/{storeId}/dashboard` with UTC from (inclusive) and to (exclusive) timestamps. orders counts all orders created in the range. netSales sums confirmed through delivered order totals in paise, excluding cancelled and returned orders. lowStockCount counts current warehouse balances at or below threshold. The dashboard and purchase checks read the orders and balances collections. Until the inventory and order phases write those records, an empty database produces zero metrics and no eligible reviews.
+
 ## Tests and layout
 
 Run `npm test` with the Compose dependencies running. It compiles TypeScript and runs Jest with Supertest against a random local test database on the real replica set, Redis DB 14 and local SMTP. Tests drop their database on completion. The test mail is delivered to Mailpit.
@@ -52,4 +63,4 @@ Run `npm test` with the Compose dependencies running. It compiles TypeScript and
 * `src/modules/users` scopes session and address queries by owner and soft-deletes profiles and addresses.
 * `src/modules/access` manages permissions and roles. Role and permission links are bounded ObjectId arrays. Separate sessions, tokens, addresses and audit records grow independently. Expiry checks are immediate, with TTL indexes for eventual cleanup.
 
-This Compose configuration runs development dependencies. The API and worker run on the host for this phase. Production SMTP, deployment packaging, the commerce modules and their integration tests belong to later phases.
+This Compose configuration runs development dependencies. The API and worker run on the host. Inventory, checkout, payments and deployment packaging follow in later phases.

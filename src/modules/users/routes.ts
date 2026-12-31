@@ -1,3 +1,5 @@
+import { Store, Staff } from "../stores/models";
+import { ApiError } from "../../platform/errors";
 import { z } from "zod";
 import { Address, Session } from "../../platform/models";
 import { route, field, empty, partial, pagination } from "../../platform/http";
@@ -36,6 +38,12 @@ route(
   async (input, { account }) => {
     await checkPassword(account, input.password);
     if (account.totpCipher) checkCode(account, input.code);
+    if (await Store.exists({ owner: account._id, deletedAt: null }))
+      throw new ApiError(409, "STORE_OWNER");
+    await Staff.updateMany(
+      { user: account._id, deletedAt: null },
+      { deletedAt: new Date() },
+    );
     await revokeAll(account);
     account.deletedAt = new Date();
     await account.save();
