@@ -51,7 +51,7 @@ export async function dispatchNext() {
         { _id: refund._id, status: { $in: ["PENDING", "FAILED"] } },
         {
           status: "SETTLED",
-          settledAt: new Date(),
+          settledAt: receipt.createdAt,
           providerRef: receipt.providerRef,
         },
       );

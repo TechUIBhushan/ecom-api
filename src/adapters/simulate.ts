@@ -17,14 +17,18 @@ async function main() {
       "Usage: npm run payments:simulate -- <merchantRef> CAPTURED|FAILED [verify]",
     );
   await connect();
-  const intent = await LocalIntent.findOneAndUpdate(
+  const updated = await LocalIntent.findOneAndUpdate(
     {
       merchantRef: paymentRef,
-      ...(type === "FAILED" && { status: { $ne: "CAPTURED" } }),
+      status: { $ne: "CAPTURED" },
     },
     { status: type },
     { returnDocument: "after" },
   );
+  // A retry must preserve the original capture timestamp.
+  const intent = updated ?? (type === "CAPTURED"
+    ? await LocalIntent.findOne({ merchantRef: paymentRef, status: "CAPTURED" })
+    : null);
   if (!intent) throw new Error("No matching intent or already captured");
   if (mode === "verify") {
     console.log("Provider reference:", intent.providerRef);
@@ -37,7 +41,7 @@ async function main() {
     providerRef: intent.providerRef,
     amount: intent.amount,
     currency: intent.currency,
-    occurredAt: new Date().toISOString(),
+    occurredAt: intent.updatedAt.toISOString(),
   });
   const timestamp = String(Math.floor(Date.now() / 1000));
   const res = await fetch(

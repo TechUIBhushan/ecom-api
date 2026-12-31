@@ -211,6 +211,8 @@ test("verification uses the provider ledger, captures one checkout and ignores s
   const {
     body: { data },
   } = await command(buyer, "/payments/verify", request, "verify").expect(200);
+  const intent = await LocalIntent.findOne({ merchantRef: payment.merchantRef });
+  expect((await Payment.findById(payment.id)).capturedAt).toEqual(intent.updatedAt);
   expect(data).toMatchObject({
     status: "CAPTURED",
     amount: placed.total,
@@ -279,7 +281,11 @@ test("timeout racing a late capture releases inventory and refunds without reviv
     { expiresAt: new Date(Date.now() - 1000) },
   );
   const event = paymentEvent(payment);
+  event.occurredAt = new Date(Date.now() - 60000).toISOString();
   await Promise.all([expireHolds(), hook("payments", event)]);
+  expect((await Payment.findById(payment.id)).capturedAt).toEqual(
+    new Date(event.occurredAt),
+  );
   await hook("payments", event);
   const orderId = placed.orderIds[0];
   expect((await Order.findById(orderId)).status).toBe("CANCELLED");
@@ -300,6 +306,7 @@ test("timeout racing a late capture releases inventory and refunds without reviv
   );
   expect(await dispatchNext()).toBe(true);
   expect((await DispatchJob.findById(job.id)).state).toBe("DONE");
+  expect((await Refund.findById(refund.id)).settledAt).toEqual(receipt.createdAt);
   expect((await Refund.findById(refund.id)).providerRef).toBe(
     receipt.providerRef,
   );
