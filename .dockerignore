@@ -4,3 +4,6 @@
 !tsconfig.json
 !src/
 !src/**
+
+!media/
+!media/**

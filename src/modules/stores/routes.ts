@@ -1,3 +1,4 @@
+import { timestamps } from "../../platform/http";
 import { z } from "zod";
 import {
   route,
@@ -15,6 +16,14 @@ import { Product } from "../catalog/models";
 import { dashboard, hasOpenOrders, hasStock } from "./commerce";
 
 const slug = field().regex(slugPattern);
+const publicStore = z.object({
+  ...timestamps,
+  status: z.literal("ACTIVE"),
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  shippingFee: z.int(),
+});
 const storeFields = { name: field(), slug, shippingFee: z.int().nonnegative() };
 const base = "/stores/:storeId";
 const staffPath = base + "/staff";
@@ -57,13 +66,23 @@ route(
     );
     return { status: 200, data: rows.map(view) };
   },
+  false,
+  z.array(publicStore),
 );
-route("get", base, "public", empty, async (_, { req }) => {
-  const store = await Store.findOne({ _id: req.params.storeId, ...published })
-    .select("-owner")
-    .lean();
-  return { status: 200, data: view(requireValue(store)) };
-});
+route(
+  "get",
+  base,
+  "public",
+  empty,
+  async (_, { req }) => {
+    const store = await Store.findOne({ _id: req.params.storeId, ...published })
+      .select("-owner")
+      .lean();
+    return { status: 200, data: view(requireValue(store)) };
+  },
+  false,
+  publicStore,
+);
 route(
   "patch",
   base,

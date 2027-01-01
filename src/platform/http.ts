@@ -15,6 +15,10 @@ import { redis } from "./database";
 import { throttleId } from "./secrets";
 
 export const router = express.Router();
+export const timestamps = {
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+};
 export const paths: Record<string, Record<string, unknown>> = {};
 export const id = z.string().regex(/^[0-9a-f]{24}$/i);
 export const field = (length = 120) => z.string().trim().min(1).max(length);
@@ -151,7 +155,10 @@ export function route<T extends z.ZodType, A extends Access>(
                   schema: z.toJSONSchema(
                     z.object({
                       data: success,
-                      meta: z.object({ requestId: z.uuid() }),
+                      meta: z.object({
+                        requestId: z.uuid(),
+                        nextCursor: z.string().nullable().optional(),
+                      }),
                     }),
                   ),
                 },
