@@ -1,6 +1,6 @@
 # ecom-api
 
-Express and TypeScript API for multi-store checkout, inventory, payments, returns and reporting. All 131 operations use the `/api/v1` base path.
+Express and TypeScript API for multi-store checkout, inventory, payments, returns and reporting. All 132 operations use the `/api/v1` base path.
 
 [Architecture and transaction rules](docs/design/architecture.md) · [Collection design, ER diagram and indexes](docs/design/collections.md) · [Endpoint table with permissions and errors](docs/design/endpoints.md)
 

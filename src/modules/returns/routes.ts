@@ -10,7 +10,7 @@ import { notify } from "../orders/models";
 import { receiveReturn } from "../inventory/stock";
 import { Refund } from "../payments/models";
 import { allocateRefund } from "../payments/refunds";
-import { ReturnRequest, returnStates, returnWindow } from "./models";
+import { ReturnRequest, returnStates, withinReturnWindow } from "./models";
 
 const filters = z.strictObject({
   ...pagination,
@@ -54,11 +54,7 @@ route(
   z.strictObject({ reason: field(500) }),
   async (input, { account, resourceId }) => {
     const order = await orderFor({ user: account._id }, resourceId);
-    if (
-      order.status !== "DELIVERED" ||
-      !order.deliveredAt ||
-      order.deliveredAt.getTime() + returnWindow <= Date.now()
-    )
+    if (!withinReturnWindow(order))
       throw new ApiError(409, "RETURN_INELIGIBLE");
     // Serialize requests with retirement of the stock locations they will use.
     const locked = await Store.updateOne(

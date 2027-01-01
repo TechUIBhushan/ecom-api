@@ -8,6 +8,16 @@ export const returnStates = [
   "RECEIVED",
 ] as const;
 export const returnWindow = 7 * 24 * 60 * 60 * 1000;
+export function withinReturnWindow(order: {
+  status: string;
+  deliveredAt?: Date | null;
+}) {
+  return (
+    order.status === "DELIVERED" &&
+    !!order.deliveredAt &&
+    order.deliveredAt.getTime() + returnWindow > Date.now()
+  );
+}
 const schema = new Schema(
   {
     order: reference("Order"),

@@ -135,7 +135,7 @@ JSON over HTTPS. All paths below are relative to the base. Braces indicate requi
 | GET | `/checkout/shipping-options` | Buyer | addressId | 200 options with per-store fees | 422 unsupported destination |
 | POST | `/orders` | Buyer | Key, addressId, shippingOption, version, fingerprint | 201 Placement | 409 price, stock or version |
 | GET | `/orders` | Self | List, status?, checkoutId? | 200 Order list | 400 filter |
-| GET | `/orders/{id}` | Self | — | 200 Order detail | 404 order |
+| GET | `/orders/{id}` | Self | — | 200 Order detail with invoiceAvailable, canReturn and optional returnId | 404 order |
 | POST | `/orders/{id}/cancel` | Self | Key, reason | 200 cancelled order IDs and refund status | 409 already packed or terminal |
 | GET | `/orders/{id}/tracking` | Self | — | 200 Shipment | 404 no shipment |
 | GET | `/orders/{id}/invoice` | Self | — | 200 JSON invoice with order totals and payment reference | 409 unpaid |
@@ -175,6 +175,7 @@ JSON over HTTPS. All paths below are relative to the base. Braces indicate requi
 | POST | `/stores/{storeId}/coupons` | Manager | CouponInput | 201 Coupon | 409 code |
 | PATCH | `/stores/{storeId}/coupons/{id}` | Manager | partial CouponInput | 200 Coupon | 422 dates |
 | DELETE | `/stores/{storeId}/coupons/{id}` | Manager | — | 204 | 404 coupon |
+| GET | `/users/me/reviews` | Self | List | 200 Own reviews including hidden reviews and product names | 400 cursor |
 | GET | `/products/{id}/reviews` | Public | List, rating? | 200 visible Review list | 400 rating |
 | POST | `/products/{id}/reviews` | Buyer with delivered or returned purchase | rating, body | 201 Review | 409 duplicate |
 | PATCH | `/reviews/{id}` | Self | partial rating, body | 200 Review | 422 rating |

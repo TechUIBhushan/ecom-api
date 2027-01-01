@@ -380,8 +380,16 @@ test("shipping orders events chronologically and returns enter inspection before
   await hook("shipping", ship("IN_TRANSIT"));
   expect((await Shipment.findById(shipment.id)).status).toBe("DELIVERED");
 
+  expect(await http(buyer, "get", order)).toMatchObject({
+    invoiceAvailable: true,
+    canReturn: true,
+  });
   const row = await http(buyer, "post", order + "/returns", 201, {
     reason: "Item did not fit",
+  });
+  expect(await http(buyer, "get", order)).toMatchObject({
+    canReturn: false,
+    returnId: row.id,
   });
   await http(other, "get", "/returns/" + row.id, 404);
   await http(other, "patch", otherBase + "/returns/" + row.id, 404, {

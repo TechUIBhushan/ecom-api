@@ -1,3 +1,4 @@
+import { ReturnRequest, withinReturnWindow } from "../returns/models";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { route, pagination, id, empty, field } from "../../platform/http";
@@ -49,10 +50,32 @@ route(
     return { status: 200, data: rows.map(customerView) };
   },
 );
-route("get", base, "self", empty, async (_, { account, resourceId }) => ({
-  status: 200,
-  data: customerView(await orderFor({ user: account._id }, resourceId)),
-}));
+function capturedPayment(order: Purchase) {
+  return Payment.findOne({
+    user: order.user,
+    checkout: order.checkout,
+    status: "CAPTURED",
+  });
+}
+route("get", base, "self", empty, async (_, { account, resourceId }) => {
+  const order = await orderFor({ user: account._id }, resourceId);
+  const request = await ReturnRequest.exists({
+    order: order._id,
+    user: account._id,
+  });
+  const invoiceAvailable =
+    order.status !== "PENDING" &&
+    !!(await capturedPayment(order).select("_id"));
+  return {
+    status: 200,
+    data: {
+      ...customerView(order),
+      invoiceAvailable,
+      canReturn: !request && withinReturnWindow(order),
+      returnId: request?._id,
+    },
+  };
+});
 route(
   "post",
   base + "/cancel",
@@ -88,11 +111,7 @@ route(
   empty,
   async (_, { account, resourceId }) => {
     const order = await orderFor({ user: account._id }, resourceId);
-    const payment = await Payment.findOne({
-      user: account._id,
-      checkout: order.checkout,
-      status: "CAPTURED",
-    });
+    const payment = await capturedPayment(order);
     if (!payment || order.status === "PENDING")
       throw new ApiError(409, "UNPAID");
     return {

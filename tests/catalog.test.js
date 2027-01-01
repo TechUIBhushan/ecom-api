@@ -216,7 +216,15 @@ test("dashboard and verified reviews respect ownership, delivery, moderation and
     status: "HIDDEN",
   });
   expect(await http(null, "get", reviews)).toHaveLength(0);
+  const history = "/users/me/reviews";
+  await http(null, "get", history, 401);
+  await http(other, "get", history + "?limit=0", 400);
+  expect(await http(owner, "get", history)).toEqual([]);
+  expect(await http(other, "get", history + "?limit=1")).toMatchObject([
+    { id: review.id, productName: item.name, status: "HIDDEN", rating: 5 },
+  ]);
   await http(other, "delete", "/reviews/" + review.id, 204);
+  expect(await http(other, "get", history)).toEqual([]);
   const replacement = await http(other, "post", reviews, 201, data);
   expect(replacement.status).toBe("HIDDEN");
   expect(await http(null, "get", reviews)).toHaveLength(0);
