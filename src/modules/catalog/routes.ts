@@ -1,3 +1,4 @@
+import { timestamps } from "../../platform/http";
 import { Balance } from "../inventory/models";
 import { z } from "zod";
 import { route, field, empty, partial, id } from "../../platform/http";
@@ -50,6 +51,7 @@ async function ownedProduct(store: Types.ObjectId, productId?: string) {
   return product;
 }
 const productSchema = z.object({
+  ...timestamps,
   id,
   store: id,
   brand: id,
@@ -64,6 +66,9 @@ const productSchema = z.object({
     z.object({
       id,
       sku: z.string(),
+      ...timestamps,
+      product: id,
+      store: id,
       label: z.string(),
       price: z.int(),
       inStock: z.boolean(),

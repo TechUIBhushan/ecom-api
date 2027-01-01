@@ -1,3 +1,4 @@
+import { timestamps } from "../../platform/http";
 import { z } from "zod";
 import { route, field, empty, partial, pagination } from "../../platform/http";
 import { page, view } from "../../platform/page";
@@ -32,7 +33,14 @@ function register(
       return { status: 200, data: rows.map(view) };
     },
     false,
-    z.array(z.object({ id: z.string(), name: z.string(), slug: z.string() })),
+    z.array(
+      z.object({
+        ...timestamps,
+        id: z.string(),
+        name: z.string(),
+        slug: z.string(),
+      }),
+    ),
   );
   route("get", base + "/:id", "public", empty, async (_, { resourceId }) => {
     const doc = await model

@@ -1,3 +1,4 @@
+import { timestamps } from "../../platform/http";
 import { z } from "zod";
 import {
   route,
@@ -16,6 +17,8 @@ import { dashboard, hasOpenOrders, hasStock } from "./commerce";
 
 const slug = field().regex(slugPattern);
 const publicStore = z.object({
+  ...timestamps,
+  status: z.literal("ACTIVE"),
   id: z.string(),
   name: z.string(),
   slug: z.string(),
