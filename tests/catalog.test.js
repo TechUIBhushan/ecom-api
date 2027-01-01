@@ -320,5 +320,8 @@ test("storefront seed preserves stock, prices and coupons on repeat runs", async
     available: 20,
   });
   expect(await Coupon.countDocuments({ store: shop.id })).toBe(1);
-  await api.get(mug.images[0].url).expect(200);
+  await api
+    .get(mug.images[0].url)
+    .expect("Cross-Origin-Resource-Policy", "cross-origin")
+    .expect(200);
 });

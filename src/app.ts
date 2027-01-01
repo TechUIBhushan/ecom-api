@@ -32,7 +32,6 @@ import "./modules/admin/system";
 
 export const app = express();
 app.use(helmet());
-app.use("/api/v1/media", express.static("media"));
 if (config.WEB_ORIGIN) {
   const allowed = config.WEB_ORIGIN;
   app.use(
@@ -44,6 +43,14 @@ if (config.WEB_ORIGIN) {
     }),
   );
 }
+app.use(
+  "/api/v1/media",
+  express.static("media", {
+    setHeaders(res) {
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    },
+  }),
+);
 app.use((_req, res, next) => {
   res.locals.requestId = randomUUID();
   res.set("X-Request-Id", res.locals.requestId);
