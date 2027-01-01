@@ -32,6 +32,7 @@ import "./modules/admin/system";
 
 export const app = express();
 app.use(helmet());
+app.use("/api/v1/media", express.static("media"));
 if (config.WEB_ORIGIN) {
   const allowed = config.WEB_ORIGIN;
   app.use(

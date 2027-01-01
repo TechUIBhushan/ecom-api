@@ -146,7 +146,10 @@ export function route<T extends z.ZodType, A extends Access>(
                   schema: z.toJSONSchema(
                     z.object({
                       data: success,
-                      meta: z.object({ requestId: z.uuid() }),
+                      meta: z.object({
+                        requestId: z.uuid(),
+                        nextCursor: z.string().nullable().optional(),
+                      }),
                     }),
                   ),
                 },

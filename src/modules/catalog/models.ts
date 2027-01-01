@@ -21,7 +21,10 @@ export const Category = taxonomy("Category");
 export const Brand = taxonomy("Brand");
 const image = new Schema(
   {
-    url: { ...text(2048), match: /^https:\/\// },
+    url: {
+      ...text(2048),
+      match: /^(https:\/\/|\/api\/v1\/media\/item-\d+\.webp$)/,
+    },
     alt: { type: String, maxlength: 200 },
   },
   { strict: "throw" },

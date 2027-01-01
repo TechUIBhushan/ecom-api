@@ -302,3 +302,23 @@ test("managers can retrieve active variant IDs before store approval", async () 
     [],
   );
 });
+
+test("storefront seed preserves stock, prices and coupons on repeat runs", async () => {
+  const { seedStorefront } = require("../dist/modules/catalog/storefront");
+  const { Coupon } = require("../dist/modules/cart/models");
+  const { Balance } = require("../dist/modules/inventory/models");
+  const secrets = [password, password + "customer"];
+  await seedStorefront(...secrets);
+  await seedStorefront(...secrets);
+  const [shop] = await http(null, "get", "/stores?slug=still-studio");
+  const items = await http(null, "get", "/products?storeId=" + shop.id);
+  expect(items).toHaveLength(4);
+  const mug = items.find((item) => item.name === "Speckled mug");
+  expect(mug.variants.map((row) => row.price)).toEqual([64900, 129800]);
+  expect(mug.variants[0].inStock).toBe(true);
+  expect(await Balance.findOne({ variant: mug.variants[0].id })).toMatchObject({
+    available: 20,
+  });
+  expect(await Coupon.countDocuments({ store: shop.id })).toBe(1);
+  await api.get(mug.images[0].url).expect(200);
+});

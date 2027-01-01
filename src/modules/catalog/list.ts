@@ -4,6 +4,7 @@ import { z } from "zod";
 import { id, field, pagination } from "../../platform/http";
 import { page, view } from "../../platform/page";
 import { ApiError } from "../../platform/errors";
+import { Balance } from "../inventory/models";
 import { Store } from "../stores/models";
 import { Product, Variant } from "./models";
 
@@ -21,7 +22,9 @@ export const publicList = z.strictObject({
   ...filters,
   storeId: id.optional(),
 });
-export type RecordView = import("mongoose").InferSchemaType<typeof Product.schema> & {
+export type RecordView = import("mongoose").InferSchemaType<
+  typeof Product.schema
+> & {
   _id: Types.ObjectId;
 };
 export function productView(product: RecordView) {
@@ -30,17 +33,23 @@ export function productView(product: RecordView) {
     images: product.images.map(({ _id, url, alt }) => ({ id: _id, url, alt })),
   };
 }
-export async function withVariants(
-  store: Types.ObjectId,
-  products: RecordView[],
-) {
+export async function withVariants(products: RecordView[]) {
+  if (!products.length) return [];
   const rows = await Variant.find({
-    store,
-    product: { $in: products.map((item) => item._id) },
+    $or: products.map((item) => ({ store: item.store, product: item._id })),
     deletedAt: null,
   })
     .sort({ sku: 1 })
     .lean();
+  const stocked = new Set(
+    (
+      await Balance.distinct("variant", {
+        variant: { $in: rows.map((row) => row._id) },
+        deletedAt: null,
+        available: { $gt: 0 },
+      })
+    ).map(String),
+  );
   const grouped = new Map<string, typeof rows>();
   for (const row of rows) {
     const key = String(row.product);
@@ -50,7 +59,10 @@ export async function withVariants(
   }
   return products.map((product) => ({
     ...productView(product),
-    variants: (grouped.get(String(product._id)) ?? []).map(view),
+    variants: (grouped.get(String(product._id)) ?? []).map((row) => ({
+      ...view(row),
+      inStock: stocked.has(String(row._id)),
+    })),
   }));
 }
 
@@ -97,9 +109,7 @@ export async function listProducts(
   );
   return {
     status: 200,
-    data: staffStore
-      ? await withVariants(staffStore, rows)
-      : rows.map(productView),
+    data: await withVariants(rows),
   };
 }
 

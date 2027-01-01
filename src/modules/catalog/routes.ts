@@ -49,14 +49,49 @@ async function ownedProduct(store: Types.ObjectId, productId?: string) {
   if (!product) throw new ApiError(404, "PRODUCT_NOT_FOUND");
   return product;
 }
-route("get", "/products", "public", publicList, async (query, { res }) =>
-  listProducts(query, res),
-);
-route("get", "/products/:id", "public", empty, async (_, { resourceId }) => {
-  const product = await publishedProduct(resourceId);
-  const [detail] = await withVariants(product.store, [product.toObject()]);
-  return { status: 200, data: detail };
+const productSchema = z.object({
+  id,
+  store: id,
+  brand: id,
+  category: id,
+  name: z.string(),
+  description: z.string(),
+  taxBps: z.int(),
+  images: z.array(
+    z.object({ id, url: z.string(), alt: z.string().optional() }),
+  ),
+  variants: z.array(
+    z.object({
+      id,
+      sku: z.string(),
+      label: z.string(),
+      price: z.int(),
+      inStock: z.boolean(),
+    }),
+  ),
 });
+route(
+  "get",
+  "/products",
+  "public",
+  publicList,
+  async (query, { res }) => listProducts(query, res),
+  false,
+  z.array(productSchema),
+);
+route(
+  "get",
+  "/products/:id",
+  "public",
+  empty,
+  async (_, { resourceId }) => {
+    const product = await publishedProduct(resourceId);
+    const [detail] = await withVariants([product.toObject()]);
+    return { status: 200, data: detail };
+  },
+  false,
+  productSchema,
+);
 route(
   "get",
   base,
