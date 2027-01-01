@@ -1,6 +1,7 @@
 import { parse } from "cookie";
 import { Request, Response } from "express";
-import { randomToken } from "../../platform/secrets";
+import { Token } from "../../platform/models";
+import { digest, randomToken } from "../../platform/secrets";
 import { ApiError } from "../../platform/errors";
 
 export const refreshCookie = "__Host-refresh";
@@ -12,7 +13,21 @@ export function issueCookies(res: Response, refresh: string, expires: Date) {
   res.cookie(refreshCookie, refresh, { ...options, expires, httpOnly: true });
   res.cookie(csrfCookie, randomToken(), { ...options, expires });
 }
-export function clearCookies(res: Response) {
+export async function logoutResponse(
+  req: Request,
+  scope: { session: string } | { user: string },
+) {
+  const refresh = parse(req.headers.cookie ?? "")[refreshCookie];
+  const matches =
+    refresh &&
+    (await Token.exists({
+      purpose: "REFRESH",
+      digest: digest(refresh),
+      ...scope,
+    }));
+  return { status: 204, afterCommit: matches ? clearCookies : undefined };
+}
+function clearCookies(res: Response) {
   res.clearCookie(refreshCookie, { ...options, httpOnly: true });
   res.clearCookie(csrfCookie, options);
 }

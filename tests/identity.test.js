@@ -141,6 +141,7 @@ test("cookies require matching CSRF header and logout clears both", async () => 
   await refresh(browser).send({ refreshToken: random() }).expect(422);
   const result = await api
     .post(prefix + "/auth/logout")
+    .set("Cookie", browser.cookie)
     .set("Authorization", "Bearer " + browser.access)
     .expect(204);
   expect(result.headers["set-cookie"]).toHaveLength(2);
@@ -338,4 +339,26 @@ test("streamed non-JSON requests are rejected before routing", async () => {
     .set("Content-Type", "text/plain");
   req.write("example");
   await req.expect(415);
+});
+
+test("older tabs cannot clear cookies for a newer session or another account", async () => {
+  jest
+    .spyOn(require("express").request, "ip", "get")
+    .mockReturnValue("192.0.2.15");
+  const user = await register();
+  const older = await browserLogin(user.email);
+  const newer = await browserLogin(user.email);
+  const other = await browserLogin((await register()).email);
+  for (const [endpoint, access] of [
+    ["logout", older.access],
+    ["logout-all", other.access],
+  ]) {
+    const result = await api
+      .post(prefix + "/auth/" + endpoint)
+      .set("Authorization", "Bearer " + access)
+      .set("Cookie", newer.cookie)
+      .expect(204);
+    expect(result.headers["set-cookie"]).toBeUndefined();
+  }
+  await refresh(newer).expect(200);
 });

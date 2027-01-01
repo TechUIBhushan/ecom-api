@@ -1,4 +1,4 @@
-import { readRefresh, clearCookies } from "./browser";
+import { readRefresh, logoutResponse } from "./browser";
 import argon2 from "argon2";
 import { z } from "zod";
 import { Request } from "express";
@@ -69,14 +69,20 @@ route(
   },
 );
 
-route("post", "/auth/logout", "self", empty, async (_, { session }) => {
+route("post", "/auth/logout", "self", empty, async (_, { req, session }) => {
   await Session.updateOne({ _id: session._id }, { revokedAt: new Date() });
-  return { ...done, afterCommit: clearCookies };
+  return logoutResponse(req, { session: session.id });
 });
-route("post", "/auth/logout-all", "self", empty, async (_, { account }) => {
-  await revokeAll(account);
-  return { ...done, afterCommit: clearCookies };
-});
+route(
+  "post",
+  "/auth/logout-all",
+  "self",
+  empty,
+  async (_, { req, account }) => {
+    await revokeAll(account);
+    return logoutResponse(req, { user: account.id });
+  },
+);
 route("post", "/auth/refresh-token", "public", empty, async (_, { req }) => {
   const refreshToken = readRefresh(req);
   const now = new Date();
