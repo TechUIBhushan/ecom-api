@@ -16,6 +16,7 @@ type Line = {
   unitPrice: number;
   quantity: number;
   taxBps: number;
+  image?: string;
 };
 const scale = 10000n;
 const round = (scaled: bigint) => (scaled + 5000n) / scale;
@@ -76,7 +77,7 @@ export async function priceCart(cart: Basket, checkStock = false) {
     _id: { $in: variants.map((row) => row.product) },
     deletedAt: null,
   })
-    .select("name taxBps store")
+    .select("name taxBps store images")
     .lean();
   const stores = await Store.find({
     _id: { $in: variants.map((row) => row.store) },
@@ -117,6 +118,7 @@ export async function priceCart(cart: Basket, checkStock = false) {
       quantity: item.quantity,
       product: product._id,
       name: product.name,
+      image: product.images[0]?.url,
       sku: variant.sku,
       label: variant.label,
       unitPrice: variant.price,
@@ -141,6 +143,7 @@ export async function priceCart(cart: Basket, checkStock = false) {
     const eligible = coupon?.store.equals(store._id) ? coupon : null;
     return {
       store: store._id,
+      storeName: store.name,
       couponCode: eligible?.code,
       ...priceLines(
         grouped.get(String(store._id))!,

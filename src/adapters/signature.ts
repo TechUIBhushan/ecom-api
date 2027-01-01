@@ -3,8 +3,11 @@ import { Request } from "express";
 import { config } from "../platform/config";
 import { ApiError } from "../platform/errors";
 
+export function localEnabled() {
+  return !!config.LOCAL_PROVIDER_KEY && process.env.NODE_ENV !== "production";
+}
 export function localKey() {
-  if (!config.LOCAL_PROVIDER_KEY || process.env.NODE_ENV === "production")
+  if (!config.LOCAL_PROVIDER_KEY || !localEnabled())
     throw new ApiError(503, "PROVIDER_DISABLED");
   return Buffer.from(config.LOCAL_PROVIDER_KEY, "hex");
 }

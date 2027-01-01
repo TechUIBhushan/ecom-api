@@ -1,3 +1,4 @@
+import { describeCheckout } from "./modules/orders/contract";
 import { describeAuth, browserSecurity } from "./modules/auth/contract";
 import express, { ErrorRequestHandler } from "express";
 import cors from "cors";
@@ -77,6 +78,7 @@ app.use((req, _res, next) => {
   next();
 });
 describeAuth();
+describeCheckout();
 const spec = {
   openapi: "3.1.0",
   info: {

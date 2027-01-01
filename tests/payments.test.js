@@ -196,6 +196,11 @@ async function initiate(checkout) {
 test("verification uses the provider ledger, captures one checkout and ignores stale failure", async () => {
   const placed = await place();
   const payment = await initiate(placed);
+  expect(payment).toMatchObject({
+    checkout: placed.checkoutId,
+    checkoutStatus: "PENDING",
+    expiresAt: placed.expiresAt,
+  });
   const request = { paymentId: payment.id, providerRef: payment.providerRef };
   await http(other, "get", "/payments/" + payment.id, 404);
   await command(other, "/payments/verify", request).expect(404);
@@ -211,8 +216,12 @@ test("verification uses the provider ledger, captures one checkout and ignores s
   const {
     body: { data },
   } = await command(buyer, "/payments/verify", request, "verify").expect(200);
-  const intent = await LocalIntent.findOne({ merchantRef: payment.merchantRef });
-  expect((await Payment.findById(payment.id)).capturedAt).toEqual(intent.updatedAt);
+  const intent = await LocalIntent.findOne({
+    merchantRef: payment.merchantRef,
+  });
+  expect((await Payment.findById(payment.id)).capturedAt).toEqual(
+    intent.updatedAt,
+  );
   expect(data).toMatchObject({
     status: "CAPTURED",
     amount: placed.total,
@@ -223,6 +232,10 @@ test("verification uses the provider ledger, captures one checkout and ignores s
       .body.data,
   ).toEqual(data);
   await hook("payments", paymentEvent(payment, "FAILED"));
+  expect(await http(buyer, "get", "/payments/" + payment.id)).toMatchObject({
+    status: "CAPTURED",
+    checkoutStatus: "PAID",
+  });
   expect((await Checkout.findById(placed.checkoutId)).status).toBe("PAID");
   expect((await Order.findById(placed.orderIds[0])).status).toBe("CONFIRMED");
   expect(
@@ -258,6 +271,10 @@ test("signed payment events validate matching data and release stock on failure 
   expect(await ProviderEvent.countDocuments({ eventId: failed.eventId })).toBe(
     1,
   );
+  expect(await http(buyer, "get", "/payments/" + payment.id)).toMatchObject({
+    status: "FAILED",
+    checkoutStatus: "CANCELLED",
+  });
   expect((await Payment.findById(payment.id)).status).toBe("FAILED");
   expect((await Order.findById(placed.orderIds[0])).status).toBe("CANCELLED");
   expect(
@@ -306,7 +323,9 @@ test("timeout racing a late capture releases inventory and refunds without reviv
   );
   expect(await dispatchNext()).toBe(true);
   expect((await DispatchJob.findById(job.id)).state).toBe("DONE");
-  expect((await Refund.findById(refund.id)).settledAt).toEqual(receipt.createdAt);
+  expect((await Refund.findById(refund.id)).settledAt).toEqual(
+    receipt.createdAt,
+  );
   expect((await Refund.findById(refund.id)).providerRef).toBe(
     receipt.providerRef,
   );

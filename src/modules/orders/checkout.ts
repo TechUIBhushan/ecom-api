@@ -1,3 +1,4 @@
+import { localEnabled } from "../../adapters/signature";
 import { ClientSession, Types } from "mongoose";
 import { z } from "zod";
 import { route, id } from "../../platform/http";
@@ -89,7 +90,10 @@ route(
   z.strictObject(fields),
   async (input, { account }) => {
     const { preview } = await quote(account._id, input.addressId);
-    return { status: 200, data: preview };
+    return {
+      status: 200,
+      data: { ...preview, providers: localEnabled() ? ["local"] : [] },
+    };
   },
 );
 
@@ -111,10 +115,10 @@ async function place(
     expiresAt: new Date(Date.now() + 15 * 60_000),
   });
   const orderIds: Types.ObjectId[] = [];
-  for (const { lines, ...group } of preview.stores) {
+  for (const { lines, storeName, ...group } of preview.stores) {
     const orderId = new Types.ObjectId();
     const snapshots = [];
-    for (const { itemId, ...line } of lines) {
+    for (const { itemId, image, ...line } of lines) {
       const warehouse = await reserve(
         session,
         group.store,
