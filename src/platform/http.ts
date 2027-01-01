@@ -52,7 +52,12 @@ type StoreContext = { store: Awaited<ReturnType<typeof authorizeStore>> };
 function isStoreAccess(access: Access): access is StoreAccess {
   return access.startsWith("store.");
 }
-type Result = { status: number; data?: unknown; failure?: ApiError };
+type Result = {
+  afterCommit?: (res: Response) => void;
+  status: number;
+  data?: unknown;
+  failure?: ApiError;
+};
 type Method = "get" | "post" | "patch" | "put" | "delete";
 
 async function throttle(key: string, max: number) {
@@ -257,6 +262,7 @@ export function route<T extends z.ZodType, A extends Access>(
     }
     // Replayed refresh tokens must commit revocation before returning 401.
     if (result.failure) throw result.failure;
+    result.afterCommit?.(res);
     reply(res, result.status, result.data);
   });
 }

@@ -105,16 +105,61 @@ test("registration, SMTP, verification, password recovery and session invalidati
   );
   await call("get", "/users/me", 401, null, updated.accessToken);
 });
+async function browserLogin(address) {
+  const result = await api
+    .post(prefix + "/auth/login")
+    .send({ email: address, password })
+    .expect(200);
+  expect(result.body.data.refreshToken).toBeUndefined();
+  expect(result.body.data.user.email).toBe(address);
+  const cookies = result.headers["set-cookie"];
+  expect(cookies[0]).toMatch(
+    /^__Host-refresh=.*Path=\/.*HttpOnly; Secure; SameSite=Strict/,
+  );
+  expect(cookies[1]).toMatch(/^__Host-xsrf=.*Path=\/.*Secure; SameSite=Strict/);
+  expect(cookies[1]).not.toContain("HttpOnly");
+  return {
+    cookie: cookies.map((c) => c.split(";")[0]).join("; "),
+    csrf: cookies[1].split(";")[0].split("=")[1],
+    access: result.body.data.accessToken,
+  };
+}
+function refresh(browser) {
+  return api
+    .post(prefix + "/auth/refresh-token")
+    .set("Cookie", browser.cookie)
+    .set("X-XSRF-TOKEN", browser.csrf);
+}
+test("cookies require matching CSRF header and logout clears both", async () => {
+  const user = await register();
+  const browser = await browserLogin(user.email);
+  await api
+    .post(prefix + "/auth/refresh-token")
+    .set("Cookie", browser.cookie)
+    .expect(403);
+  await refresh({ ...browser, csrf: random() }).expect(403);
+  await refresh(browser).send({ refreshToken: random() }).expect(422);
+  const result = await api
+    .post(prefix + "/auth/logout")
+    .set("Cookie", browser.cookie)
+    .set("Authorization", "Bearer " + browser.access)
+    .expect(204);
+  expect(result.headers["set-cookie"]).toHaveLength(2);
+  for (const cookie of result.headers["set-cookie"])
+    expect(cookie).toMatch(/Expires=Thu, 01 Jan 1970/);
+  await refresh(browser).expect(401);
+});
 test("rotation commits family revocation on replay and leaves other sessions usable", async () => {
   const user = await register();
-  const first = await login(user.email);
+  const first = await browserLogin(user.email);
   const second = await login(user.email);
-  const rotate = (status) =>
-    call("post", "/auth/refresh-token", status, {
-      refreshToken: first.refreshToken,
-    });
-  const next = await rotate(200);
-  await rotate(401);
+  const result = await refresh(first).expect(200);
+  const next = result.body.data;
+  expect(next.refreshToken).toBeUndefined();
+  expect(result.headers["set-cookie"][0].split(";")[0]).not.toEqual(
+    first.cookie.split(";")[0],
+  );
+  await refresh(first).expect(401);
   await call("get", "/users/me", 401, null, next.accessToken);
   await call("get", "/users/me", 200, null, second.accessToken);
   await call("post", "/auth/logout-all", 204, null, second.accessToken);
@@ -280,9 +325,8 @@ test("strict input, error envelope, OpenAPI operation count and throttling", asy
 
 test("concurrent refresh has a single winner and revokes the reused family", async () => {
   const user = await register();
-  const { refreshToken } = await login(user.email);
-  const rotate = () =>
-    api.post(prefix + "/auth/refresh-token").send({ refreshToken });
+  const browser = await browserLogin(user.email);
+  const rotate = () => refresh(browser);
   const results = await Promise.all([rotate(), rotate()]);
   expect(results.map((r) => r.status).sort()).toEqual([200, 401]);
   const winner = results.find((r) => r.status === 200);
@@ -295,4 +339,26 @@ test("streamed non-JSON requests are rejected before routing", async () => {
     .set("Content-Type", "text/plain");
   req.write("example");
   await req.expect(415);
+});
+
+test("older tabs cannot clear cookies for a newer session or another account", async () => {
+  jest
+    .spyOn(require("express").request, "ip", "get")
+    .mockReturnValue("192.0.2.15");
+  const user = await register();
+  const older = await browserLogin(user.email);
+  const newer = await browserLogin(user.email);
+  const other = await browserLogin((await register()).email);
+  for (const [endpoint, access] of [
+    ["logout", older.access],
+    ["logout-all", other.access],
+  ]) {
+    const result = await api
+      .post(prefix + "/auth/" + endpoint)
+      .set("Authorization", "Bearer " + access)
+      .set("Cookie", newer.cookie)
+      .expect(204);
+    expect(result.headers["set-cookie"]).toBeUndefined();
+  }
+  await refresh(newer).expect(200);
 });

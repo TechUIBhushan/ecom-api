@@ -1,3 +1,4 @@
+import { describeAuth, browserSecurity } from "./modules/auth/contract";
 import express, { ErrorRequestHandler } from "express";
 import cors from "cors";
 import { config } from "./platform/config";
@@ -67,6 +68,7 @@ app.use((req, _res, next) => {
     throw new ApiError(415, "JSON_REQUIRED");
   next();
 });
+describeAuth();
 const spec = {
   openapi: "3.1.0",
   info: {
@@ -77,6 +79,7 @@ const spec = {
   paths,
   components: {
     securitySchemes: {
+      ...browserSecurity,
       bearer: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
     },
   },

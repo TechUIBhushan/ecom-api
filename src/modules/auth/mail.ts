@@ -25,8 +25,9 @@ export async function deliverNext() {
       subject,
       text:
         subject +
-        " using POST /api/v1/auth/" +
-        action +
+        (config.WEB_ORIGIN
+          ? " at " + config.WEB_ORIGIN + "/" + action
+          : " using POST /api/v1/auth/" + action) +
         (verify
           ? " with your registration password and"
           : " with your new password and") +
