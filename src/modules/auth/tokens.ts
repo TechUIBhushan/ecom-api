@@ -1,3 +1,6 @@
+import type { Response } from "express";
+import { issueCookies } from "./browser";
+import { Role, Permission } from "../../platform/models";
 import jwt from "jsonwebtoken";
 import { Types } from "mongoose";
 import {
@@ -120,5 +123,28 @@ export async function credentials(
     config.JWT_SECRET,
     { ...jwtScope, subject: account.id, algorithm: "HS256" },
   );
-  return { accessToken, refreshToken, expiresAt, sessionId: session.id };
+  const roles = await Role.find({
+    _id: { $in: account.roles },
+    deletedAt: null,
+  });
+  const permissions = await Permission.distinct("code", {
+    _id: { $in: roles.flatMap((role) => role.permissions) },
+  });
+  return {
+    status: 200,
+    data: {
+      accessToken,
+      expiresAt,
+      sessionId: session.id,
+      user: {
+        id: account.id,
+        name: account.name,
+        email: account.email,
+        roles: roles.map((role) => role.name),
+        permissions,
+      },
+    },
+    afterCommit: (res: Response) =>
+      issueCookies(res, refreshToken, session.expiresAt),
+  };
 }

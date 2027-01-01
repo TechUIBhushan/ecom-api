@@ -1,3 +1,4 @@
+import { readRefresh, clearCookies } from "./browser";
 import argon2 from "argon2";
 import { z } from "zod";
 import { Request } from "express";
@@ -64,49 +65,44 @@ route(
         status: 202,
         data: { challengeToken: await challenge(account) },
       };
-    return { status: 200, data: await createSession(account, device(req)) };
+    return createSession(account, device(req));
   },
 );
 
 route("post", "/auth/logout", "self", empty, async (_, { session }) => {
   await Session.updateOne({ _id: session._id }, { revokedAt: new Date() });
-  return done;
+  return { ...done, afterCommit: clearCookies };
 });
 route("post", "/auth/logout-all", "self", empty, async (_, { account }) => {
   await revokeAll(account);
-  return done;
+  return { ...done, afterCommit: clearCookies };
 });
-route(
-  "post",
-  "/auth/refresh-token",
-  "public",
-  z.strictObject({ refreshToken: token }),
-  async ({ refreshToken }) => {
-    const now = new Date();
-    const previous = await Token.findOne({
-      digest: digest(refreshToken),
-      purpose: "REFRESH",
-      expiresAt: { $gt: now },
-    });
-    if (!previous?.session) throw invalidRefresh();
-    const filter = {
-      _id: previous.session,
-      user: previous.user,
-      expiresAt: { $gt: now },
-      revokedAt: null,
-    };
-    if (previous.usedAt) {
-      await Session.updateOne(filter, { revokedAt: now });
-      return { status: 401, failure: invalidRefresh() };
-    }
-    const session = await Session.findOneAndUpdate(filter, { lastUsedAt: now });
-    const account = await User.findOne({ _id: previous.user, ...active });
-    if (!session || !account) throw invalidRefresh();
-    previous.usedAt = now;
-    await previous.save();
-    return { status: 200, data: await credentials(account, session) };
-  },
-);
+route("post", "/auth/refresh-token", "public", empty, async (_, { req }) => {
+  const refreshToken = readRefresh(req);
+  const now = new Date();
+  const previous = await Token.findOne({
+    digest: digest(refreshToken),
+    purpose: "REFRESH",
+    expiresAt: { $gt: now },
+  });
+  if (!previous?.session) throw invalidRefresh();
+  const filter = {
+    _id: previous.session,
+    user: previous.user,
+    expiresAt: { $gt: now },
+    revokedAt: null,
+  };
+  if (previous.usedAt) {
+    await Session.updateOne(filter, { revokedAt: now });
+    return { status: 401, failure: invalidRefresh() };
+  }
+  const session = await Session.findOneAndUpdate(filter, { lastUsedAt: now });
+  const account = await User.findOne({ _id: previous.user, ...active });
+  if (!session || !account) throw invalidRefresh();
+  previous.usedAt = now;
+  await previous.save();
+  return credentials(account, session);
+});
 route(
   "post",
   "/auth/verify-email",
@@ -203,7 +199,7 @@ route(
       const account = await consume(input.challengeToken, "LOGIN_2FA");
       checkCode(account, input.code);
       await account.save();
-      return { status: 200, data: await createSession(account, device(req)) };
+      return createSession(account, device(req));
     }
     const identity = await authenticate(req.get("authorization"), true);
     const account = requireValue<Account>(

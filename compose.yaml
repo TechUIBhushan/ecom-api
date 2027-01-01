@@ -4,6 +4,7 @@ x-app: &app
   build: .
   environment:
     NODE_ENV: development
+    WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:4200}
     JWT_SECRET: ${JWT_SECRET:-}
     DATA_KEY: ${DATA_KEY:-}
     LOCAL_PROVIDER_KEY: ${LOCAL_PROVIDER_KEY:-}
