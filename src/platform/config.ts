@@ -1,6 +1,10 @@
 import { z } from "zod";
 export const config = z
   .object({
+    WEB_ORIGIN: z
+      .url({ protocol: /^https?$/ })
+      .refine((value) => new URL(value).origin === value)
+      .optional(),
     MONGO_URI: z
       .string()
       .startsWith("mongodb")

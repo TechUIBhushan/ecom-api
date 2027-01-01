@@ -80,6 +80,7 @@ export function route<T extends z.ZodType, A extends Access>(
       (A extends StoreAccess ? StoreContext : object),
   ) => Promise<Result>,
   keyed = false,
+  success?: z.ZodType,
 ) {
   const channel = path.startsWith("/webhooks/")
     ? path.split("/")[2]
@@ -115,7 +116,12 @@ export function route<T extends z.ZodType, A extends Access>(
     });
   if (method === "get")
     for (const [name, property] of Object.entries(input.properties ?? {}))
-      parameters.push({ name, in: "query", schema: property });
+      parameters.push({
+        name,
+        in: "query",
+        required: input.required?.includes(name) ?? false,
+        schema: property,
+      });
   const body = method !== "get" && !Object.is(schema, empty);
   paths[specPath] ??= {};
   paths[specPath][method] = {
@@ -131,7 +137,27 @@ export function route<T extends z.ZodType, A extends Access>(
       ? { required: true, content: { "application/json": { schema: input } } }
       : undefined,
     responses: {
-      "2XX": { description: "Success, data and request metadata or empty 204" },
+      ...(success
+        ? {
+            "200": {
+              description: "Success",
+              content: {
+                "application/json": {
+                  schema: z.toJSONSchema(
+                    z.object({
+                      data: success,
+                      meta: z.object({ requestId: z.uuid() }),
+                    }),
+                  ),
+                },
+              },
+            },
+          }
+        : {
+            "2XX": {
+              description: "Success, data and request metadata or empty 204",
+            },
+          }),
       default: { description: "Error code, message and request metadata" },
     },
   };

@@ -1,4 +1,6 @@
 import express, { ErrorRequestHandler } from "express";
+import cors from "cors";
+import { config } from "./platform/config";
 import helmet from "helmet";
 import swagger from "swagger-ui-express";
 import { randomUUID } from "node:crypto";
@@ -30,6 +32,17 @@ import "./modules/admin/system";
 
 export const app = express();
 app.use(helmet());
+if (config.WEB_ORIGIN) {
+  const allowed = config.WEB_ORIGIN;
+  app.use(
+    "/api/v1",
+    cors({
+      origin: (origin, callback) => callback(null, origin === allowed),
+      credentials: true,
+      exposedHeaders: ["X-Request-Id"],
+    }),
+  );
+}
 app.use((_req, res, next) => {
   res.locals.requestId = randomUUID();
   res.set("X-Request-Id", res.locals.requestId);
