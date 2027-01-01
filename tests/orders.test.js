@@ -45,13 +45,14 @@ const place = (input, key = String(objectId())) =>
 const cancel = (id, key = String(objectId())) =>
   command("/orders/" + id + "/cancel", { reason: "Changed mind" }, key);
 async function preview() {
-  const { version, fingerprint } = await http(
+  const { version, fingerprint, providers } = await http(
     buyer,
     "post",
     "/checkout/preview",
     200,
     destination,
   );
+  expect(providers).toEqual(expect.any(Array));
   return { ...destination, version, fingerprint };
 }
 async function paidFixture(result) {
@@ -130,6 +131,7 @@ afterAll(async () => {
 test("cart merges combine quantities, reject stale versions and isolate wishlist items", async () => {
   const item = { variantId: first.id, quantity: 1 };
   const cart = await add(first);
+  expect(cart.stores[0].storeName).toBeTruthy();
   const merge = { version: cart.version, items: [item, item] };
   const merged = await http(buyer, "post", "/cart/merge", 200, merge);
   expect(merged.items).toMatchObject([{ quantity: 3 }]);

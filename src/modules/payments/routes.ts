@@ -74,7 +74,19 @@ route(
       user: account._id,
     });
     if (!payment) throw new ApiError(404, "PAYMENT_NOT_FOUND");
-    return { status: 200, data: await paymentView(payment) };
+    const checkout = await Checkout.findOne({
+      _id: payment.checkout,
+      user: account._id,
+    }).lean();
+    if (!checkout) throw new ApiError(404, "CHECKOUT_NOT_FOUND");
+    return {
+      status: 200,
+      data: {
+        ...(await paymentView(payment)),
+        checkoutStatus: checkout.status,
+        expiresAt: checkout.expiresAt,
+      },
+    };
   },
 );
 route(
