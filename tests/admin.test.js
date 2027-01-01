@@ -33,6 +33,31 @@ afterAll(async () => {
   await disconnect();
 });
 
+test("browser access is limited to the configured origin", async () => {
+  const origin = "http://localhost:4200";
+  await api
+    .options("/api/v1/health")
+    .set("Origin", origin)
+    .set("Access-Control-Request-Method", "GET")
+    .expect(204)
+    .expect("Access-Control-Allow-Origin", origin)
+    .expect("Access-Control-Allow-Credentials", "true");
+  const response = await api
+    .get("/api/v1/health")
+    .set("Origin", "https://other.example")
+    .expect(200);
+  expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  const { body } = await api.get("/openapi.json");
+  for (const [path, status] of [
+    ["/health", "UP"],
+    ["/ready", "READY"],
+  ]) {
+    const schema =
+      body.paths[path].get.responses[200].content["application/json"].schema;
+    expect(schema.properties.data.properties.status.const).toBe(status);
+  }
+});
+
 test("the generated OpenAPI contract matches all documented methods and paths", async () => {
   const contract = readFileSync("docs/design/endpoints.md", "utf8");
   const expected = [

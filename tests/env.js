@@ -2,6 +2,7 @@ const { randomBytes } = require("crypto");
 const random = () => randomBytes(32).toString("hex");
 const db = "ecom_test_" + random().slice(0, 16);
 Object.assign(process.env, {
+  WEB_ORIGIN: "http://localhost:4200",
   MONGO_URI:
     "mongodb://127.0.0.1:27017/" +
     db +
