@@ -32,6 +32,7 @@ const reviewSchema = new Schema(
   options,
 );
 reviewSchema.index({ user: 1, product: 1 }, activeUnique);
+reviewSchema.index({ user: 1, deletedAt: 1, createdAt: -1, _id: -1 });
 reviewSchema.index({ user: 1, product: 1, createdAt: -1, _id: -1 });
 reviewSchema.index({
   product: 1,

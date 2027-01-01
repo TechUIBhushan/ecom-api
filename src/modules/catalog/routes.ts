@@ -50,7 +50,7 @@ async function ownedProduct(store: Types.ObjectId, productId?: string) {
   if (!product) throw new ApiError(404, "PRODUCT_NOT_FOUND");
   return product;
 }
-const productSchema = z.object({
+export const productSchema = z.object({
   ...timestamps,
   id,
   store: id,

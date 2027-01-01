@@ -15,7 +15,7 @@ const session = z.object({
   }),
 });
 const accepted = z.object({ accepted: z.literal(true) });
-const profile = z.object({
+export const profile = z.object({
   id: z.string(),
   name: z.string(),
   email: z.email(),

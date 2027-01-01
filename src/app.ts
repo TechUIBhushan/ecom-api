@@ -30,6 +30,7 @@ import "./modules/payments/webhooks";
 import "./modules/returns/routes";
 import "./modules/notifications/routes";
 import "./modules/admin/routes";
+import { describeAccount } from "./modules/users/contract";
 import "./modules/admin/system";
 
 export const app = express();
@@ -79,6 +80,7 @@ app.use((req, _res, next) => {
 });
 describeAuth();
 describeCheckout();
+describeAccount();
 const spec = {
   openapi: "3.1.0",
   info: {

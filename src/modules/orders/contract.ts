@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { paths, id, address, timestamps } from "../../platform/http";
+import { describe } from "../../platform/contract";
+import { id, address, timestamps } from "../../platform/http";
 
 const amount = z.int().nonnegative();
-const line = z.object({
+export const line = z.object({
   itemId: id,
   variant: id,
   product: id,
@@ -33,10 +34,15 @@ const totals = z.object({
   stores: z.array(group),
   total: amount,
 });
-const cart = totals.extend({
+export const cart = totals.extend({
   items: z.array(z.object({ id, variantId: id, quantity: z.int() })),
 });
-const destination = z.object({ ...address, ...timestamps, id, user: id });
+export const destination = z.object({
+  ...address,
+  ...timestamps,
+  id,
+  user: id,
+});
 const quote = totals.extend({
   shippingOption: z.literal("STANDARD"),
   fingerprint: z.string(),
@@ -67,38 +73,6 @@ const payment = z.object({
   checkoutStatus: z.enum(["PENDING", "PAID", "CANCELLED"]),
   expiresAt: z.iso.datetime(),
 });
-function describe(
-  method: string,
-  path: string,
-  name: string,
-  status: number,
-  data?: z.ZodType,
-) {
-  const operation = paths[path][method] as {
-    operationId: string;
-    responses: Record<string, unknown>;
-  };
-  operation.operationId = name;
-  delete operation.responses["2XX"];
-  operation.responses[status] = data
-    ? {
-        description: "Success",
-        content: {
-          "application/json": {
-            schema: z.toJSONSchema(
-              z.object({
-                data,
-                meta: z.object({
-                  requestId: z.uuid(),
-                  nextCursor: z.string().nullable().optional(),
-                }),
-              }),
-            ),
-          },
-        },
-      }
-    : { description: "No content" };
-}
 export function describeCheckout() {
   describe("get", "/cart", "readCart", 200, cart);
   describe("delete", "/cart", "clearCart", 204);
