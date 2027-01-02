@@ -142,6 +142,12 @@ test("manager uploads are decoded, published with the store and removed atomical
     "base64",
   );
   const image = { content, alt: "Product photo" };
+  // Two-frame 1 × 1 PNG.
+  await http(owner, "post", images + "/upload", 422, {
+    ...image,
+    content:
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACGFjVEwAAAACAAAAAPONk3AAAAAaZmNUTAAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAQAAa0r2gQAAAAxJREFUeJxjYGD4DwABAwEACInC7AAAABpmY1RMAAAAAQAAAAEAAAABAAAAAAAAAAAAAAABAADwORxVAAAAEGZkQVQAAAACeJxjYGhgAAABBACBEMDovQAAAABJRU5ErkJggg==",
+  });
   await api
     .post("/api/v1" + images + "/upload")
     .type("json")

@@ -290,10 +290,25 @@ route(
   },
 );
 
+// Sharp exposes WebP frame counts, but APNG declares animation in a control chunk before IDAT.
+function animatedPng(input: Buffer) {
+  for (
+    let offset = 8;
+    offset + 12 <= input.length;
+    offset += 12 + input.readUInt32BE(offset)
+  ) {
+    const type = input.toString("latin1", offset + 4, offset + 8);
+    if (type === "acTL") return true;
+    if (type === "IDAT") break;
+  }
+  return false;
+}
+
 async function normalizeImage(input: Buffer) {
   try {
     const image = sharp(input, { limitInputPixels: 16000000 });
     const { format, pages } = await image.metadata();
+    if (format === "png" && animatedPng(input)) throw new Error();
     if (!["jpeg", "png", "webp"].includes(format) || (pages && pages > 1))
       throw new Error();
     return await image
