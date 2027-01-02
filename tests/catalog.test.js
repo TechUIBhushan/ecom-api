@@ -148,6 +148,10 @@ test("manager uploads are decoded, published with the store and removed atomical
     .send("{")
     .expect(401);
   await http(other, "post", images + "/upload", 404, image);
+  await http(owner, "post", images + "/upload", 413, {
+    ...image,
+    content: Buffer.alloc(2 * 1024 * 1024 + 4).toString("base64"),
+  });
   await http(owner, "post", images + "/upload", 422, {
     ...image,
     content: "dGVzdA==",

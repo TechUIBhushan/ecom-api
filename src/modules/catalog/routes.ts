@@ -266,7 +266,7 @@ route(
   images + "/upload",
   "store.manager",
   z.strictObject({
-    content: z.string().min(4).max(2796204).base64(),
+    content: z.string().min(4).base64(),
     alt: field(200),
   }),
   async ({ content, alt }, { store, resourceId }) => {
