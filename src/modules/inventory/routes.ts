@@ -3,6 +3,8 @@ import { Types } from "mongoose";
 import { id, field, pagination, route } from "../../platform/http";
 import { page, view } from "../../platform/page";
 import { Balance, Movement, kinds, lowStock } from "./models";
+import { Warehouse } from "./models";
+import { Variant } from "../catalog/models";
 import {
   adjust,
   transfer,
@@ -134,7 +136,32 @@ for (const suffix of ["", "/low-stock", "/:variantId"]) {
           .limit(limit)
           .lean(),
       );
-      return { status: 200, data: rows.map(view) };
+      const variants = await Variant.find({
+        store: store._id,
+        _id: { $in: rows.map((row) => row.variant) },
+      })
+        .select("sku label")
+        .lean();
+      const warehouses = await Warehouse.find({
+        store: store._id,
+        _id: { $in: rows.map((row) => row.warehouse) },
+      })
+        .select("name")
+        .lean();
+      const names = new Map(
+        warehouses.map((row) => [String(row._id), row.name]),
+      );
+      const labels = new Map(
+        variants.map((row) => [String(row._id), row.sku + " · " + row.label]),
+      );
+      return {
+        status: 200,
+        data: rows.map((row) => ({
+          ...view(row),
+          warehouseName: names.get(String(row.warehouse)),
+          variantName: labels.get(String(row.variant)),
+        })),
+      };
     },
   );
 }

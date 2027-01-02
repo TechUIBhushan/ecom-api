@@ -53,6 +53,13 @@ afterAll(async () => {
 test("approval gates publication and owner deletion, staff roles change immediately", async () => {
   const base = await createStore(owner, "pending", false);
   const id = base.split("/").pop();
+  const memberships = "/users/me/stores?storeId=" + id;
+  await http(null, "get", memberships, 401);
+  await http(owner, "get", "/users/me/stores?limit=0", 400);
+  expect(await http(owner, "get", memberships)).toMatchObject([
+    { role: "OWNER", status: "PENDING" },
+  ]);
+  expect(await http(other, "get", memberships)).toEqual([]);
   await http(null, "get", base, 404);
   expect(await http(null, "get", "/stores?slug=pending")).toHaveLength(0);
   await http(owner, "patch", "/admin/stores/" + id + "/status", 403, {
@@ -76,6 +83,9 @@ test("approval gates publication and owner deletion, staff roles change immediat
     role: "MANAGER",
   });
   await http(staff, "get", base + "/products");
+  expect(await http(staff, "get", memberships)).toMatchObject([
+    { role: "CLERK" },
+  ]);
   await http(staff, "post", base + "/products", 403, product);
   await http(owner, "patch", base + "/staff/" + staff.id, 200, {
     role: "MANAGER",
@@ -87,6 +97,7 @@ test("approval gates publication and owner deletion, staff roles change immediat
   const item = await http(staff, "post", base + "/products", 201, product);
   await http(owner, "delete", base + "/staff/" + staff.id, 204);
   await http(staff, "get", base + "/products", 404);
+  expect(await http(staff, "get", memberships)).toEqual([]);
   await http(owner, "delete", base, 409);
   await statusChange(id, "SUSPENDED");
   await http(null, "get", "/products/" + item.id, 404);
@@ -120,6 +131,34 @@ test("taxonomy permissions, valid references, partial indexes and rollback", asy
   await http(admin, "delete", "/categories/" + category.id, 409);
   await http(null, "get", "/categories/" + category.id);
   await http(admin, "delete", "/brands/" + brand.id, 409);
+});
+
+test("manager uploads are decoded, published with the store and removed atomically", async () => {
+  const base = await createStore(owner, "images", false);
+  const item = await http(owner, "post", base + "/products", 201, product);
+  const images = base + "/products/" + item.id + "/images";
+  const content = require("node:fs").readFileSync(
+    "media/item-1.webp",
+    "base64",
+  );
+  const image = { content, alt: "Product photo" };
+  await http(other, "post", images + "/upload", 404, image);
+  await http(owner, "post", images + "/upload", 422, {
+    ...image,
+    content: "dGVzdA==",
+  });
+  const saved = await http(owner, "post", images + "/upload", 201, image);
+  await api.get(saved.url).expect(404);
+  await statusChange(base.split("/").pop(), "ACTIVE");
+  await api
+    .get(saved.url)
+    .expect(200)
+    .expect("Content-Type", /image\/webp/);
+  expect((await http(null, "get", "/products/" + item.id)).images).toEqual([
+    saved,
+  ]);
+  await http(owner, "delete", images + "/" + saved.id, 204);
+  await api.get(saved.url).expect(404);
 });
 
 test("tenant-scoped variants, safe integer prices and bounded images", async () => {

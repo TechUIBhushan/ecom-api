@@ -37,7 +37,22 @@ async function list(
         .limit(limit)
         .lean(),
   );
-  return { status: 200, data: rows.map(view) };
+  if ("user" in scope) return { status: 200, data: rows.map(view) };
+  const refunds = await Refund.find({
+    returnRequest: { $in: rows.map((row) => row._id) },
+  })
+    .select("returnRequest status")
+    .lean();
+  const statuses = new Map(
+    refunds.map((row) => [String(row.returnRequest), row.status]),
+  );
+  return {
+    status: 200,
+    data: rows.map((row) => ({
+      ...view(row),
+      refundStatus: statuses.get(String(row._id)) ?? "NOT_REQUESTED",
+    })),
+  };
 }
 async function findReturn(
   id: string | undefined,

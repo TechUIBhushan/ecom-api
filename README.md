@@ -1,6 +1,6 @@
 # ecom-api
 
-Express and TypeScript API for multi-store checkout, inventory, payments, returns and reporting. All 132 operations use the `/api/v1` base path.
+Express and TypeScript API for multi-store checkout, inventory, payments, returns and reporting. All 135 operations use the `/api/v1` base path.
 
 [Architecture and transaction rules](docs/design/architecture.md) · [Collection design, ER diagram and indexes](docs/design/collections.md) · [Endpoint table with permissions and errors](docs/design/endpoints.md)
 
@@ -96,6 +96,12 @@ The inventory module stores one balance per store, variant and warehouse. Checko
 4. Send those same fields plus the returned version and fingerprint to `POST /orders` with a unique `Idempotency-Key` header (1–128 characters). Reuse the same key and payload on retry. A changed quote or conflicting key returns 409. Placement atomically clears the cart, reserves each line in one warehouse and creates one pending order per store. Use checkoutId to filter `GET /orders`.
 5. Unpaid cancellation at `POST /orders/{id}/cancel` requires a reason and an `Idempotency-Key`. It releases the entire checkout. The worker scans every 30 seconds for pending checkouts past their 15-minute deadline. A confirmed order can be cancelled separately until packing, which allocates its refund against the captured payment.
 6. Store staff pack confirmed orders, create one shipment with provider and tracking, and update it to IN_TRANSIT or DELIVERED. Dispatch consumes reserved stock. Customer invoices use saved product, pricing and address snapshots. Reordering uses current prices, availability and cart version.
+
+## Store panel
+
+Use `GET /users/me/stores` to list owned stores and current memberships, including pending and suspended stores. Supply `storeId` for a single membership. Each result includes OWNER, MANAGER or CLERK. Store order detail includes the shipment when dispatched. The store returns list includes refund status.
+
+Owners and managers can POST base64 `content` and required `alt` text to `/stores/{storeId}/products/{id}/images/upload`. JPEG, PNG and WebP still images up to 2 MiB and 16 megapixels are converted to WebP. MongoDB stores the image bytes and product URL in one transaction. The media URL serves images for active stores. Removing the image or archiving its product deletes the uploaded bytes.
 
 ## Payments, shipping events and returns
 

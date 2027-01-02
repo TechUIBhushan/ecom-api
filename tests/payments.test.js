@@ -376,6 +376,10 @@ test("shipping orders events chronologically and returns enter inspection before
     { status: "IN_TRANSIT" },
   );
   expect(manual.eventAt).toBe(shipment.eventAt);
+  expect((await http(seller, "get", base + order)).shipment).toMatchObject({
+    id: shipment.id,
+    status: "IN_TRANSIT",
+  });
   await Promise.all([hook("shipping", delivered), hook("shipping", delivered)]);
   await hook("shipping", ship("IN_TRANSIT"));
   expect((await Shipment.findById(shipment.id)).status).toBe("DELIVERED");
@@ -399,6 +403,9 @@ test("shipping orders events chronologically and returns enter inspection before
   const returnPath = base + "/returns/" + row.id;
   await http(seller, "patch", returnPath, 409, { status: "RECEIVED" });
   await command(seller, returnPath + "/refund", {}).expect(409);
+  expect(await http(seller, "get", base + "/returns")).toContainEqual(
+    expect.objectContaining({ id: row.id, refundStatus: "NOT_REQUESTED" }),
+  );
   await http(seller, "patch", returnPath, 200, { status: "APPROVED" });
   const before = await balance();
   await http(seller, "patch", returnPath, 200, { status: "RECEIVED" });
@@ -431,6 +438,9 @@ test("shipping orders events chronologically and returns enter inspection before
   // Reconcile an exhausted job without allocating the captured balance again.
   await DispatchJob.updateOne({ _id: data.operationId }, { state: "DEAD" });
   await Refund.updateOne({ _id: data.refundId }, { status: "FAILED" });
+  expect(await http(seller, "get", base + "/returns")).toContainEqual(
+    expect.objectContaining({ id: row.id, refundStatus: "FAILED" }),
+  );
   expect(await retryDispatch(data.operationId)).toBe(true);
   expect(await dispatchNext()).toBe(true);
   expect(await http(buyer, "get", "/returns/" + row.id)).toMatchObject({

@@ -31,6 +31,7 @@ import "./modules/returns/routes";
 import "./modules/notifications/routes";
 import "./modules/admin/routes";
 import { describeAccount } from "./modules/users/contract";
+import { describePanel } from "./modules/stores/contract";
 import "./modules/admin/system";
 
 export const app = express();
@@ -60,6 +61,10 @@ app.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
+app.post(
+  "/api/v1/stores/:storeId/products/:id/images/upload",
+  express.json({ limit: "2800kb" }),
+);
 app.use(
   express.json({
     limit: "32kb",
@@ -81,6 +86,7 @@ app.use((req, _res, next) => {
 describeAuth();
 describeCheckout();
 describeAccount();
+describePanel();
 const spec = {
   openapi: "3.1.0",
   info: {
