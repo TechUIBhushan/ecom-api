@@ -23,7 +23,8 @@ const image = new Schema(
   {
     url: {
       ...text(2048),
-      match: /^(https:\/\/|\/api\/v1\/media\/item-\d+\.webp$)/,
+      match:
+        /^(https:\/\/|\/api\/v1\/media\/(item-\d+\.webp|products\/[a-f0-9]{24})$)/,
     },
     alt: { type: String, maxlength: 200 },
   },
@@ -51,6 +52,14 @@ productSchema.index({ deletedAt: 1, name: 1, _id: 1 });
 productSchema.index({ category: 1, brand: 1, deletedAt: 1 });
 productSchema.index({ brand: 1, deletedAt: 1 });
 export const Product = model("Product", productSchema);
+export const ProductImage = model(
+  "ProductImage",
+  new Schema({
+    product: reference("Product"),
+    store: reference("Store"),
+    bytes: { type: Buffer, required: true },
+  }).index({ product: 1 }),
+);
 
 const variantSchema = new Schema(
   {

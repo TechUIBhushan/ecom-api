@@ -28,7 +28,7 @@ const review = owned.extend({
   status: z.enum(reviewStates),
 });
 const amount = z.int().nonnegative();
-const order = owned.extend({
+export const order = owned.extend({
   store: id,
   checkout: id,
   status: z.enum(statuses),
@@ -44,7 +44,7 @@ const order = owned.extend({
   deliveredAt: z.iso.datetime().optional(),
   cancelReason: z.string().optional(),
 });
-const shipment = z.object({
+export const shipment = z.object({
   id,
   ...timestamps,
   order: id,
@@ -54,7 +54,7 @@ const shipment = z.object({
   status: z.enum(["SHIPPED", "IN_TRANSIT", "DELIVERED"]),
   eventAt: z.iso.datetime(),
 });
-const request = owned.extend({
+export const request = owned.extend({
   order: id,
   store: id,
   reason: z.string(),

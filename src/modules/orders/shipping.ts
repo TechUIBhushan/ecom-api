@@ -44,7 +44,14 @@ route(
   z.strictObject({}),
   async (_, { store, resourceId }) => {
     const order = await orderFor({ store: store._id }, resourceId);
-    return { status: 200, data: view(order.toObject()) };
+    const shipment = await Shipment.findOne({
+      store: store._id,
+      order: order._id,
+    }).lean();
+    return {
+      status: 200,
+      data: { ...view(order.toObject()), shipment: shipment && view(shipment) },
+    };
   },
 );
 route(

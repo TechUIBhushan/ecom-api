@@ -8,7 +8,9 @@ import swagger from "swagger-ui-express";
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { ZodError } from "zod";
-import { router, paths } from "./platform/http";
+import { router, paths, id } from "./platform/http";
+import { authenticate } from "./modules/access/policy";
+import { authorizeStore } from "./modules/stores/policy";
 import { ApiError } from "./platform/errors";
 import { redis } from "./platform/database";
 import "./modules/auth/routes";
@@ -31,6 +33,7 @@ import "./modules/returns/routes";
 import "./modules/notifications/routes";
 import "./modules/admin/routes";
 import { describeAccount } from "./modules/users/contract";
+import { describePanel } from "./modules/stores/contract";
 import "./modules/admin/system";
 
 export const app = express();
@@ -60,6 +63,25 @@ app.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
+app.post(
+  "/api/v1/stores/:storeId/products/:id/images/upload",
+  async (req, _res, next) => {
+    // The transactional write rechecks access in case membership changes during upload.
+    const { account } = await authenticate(req.get("authorization"), false);
+    if (!id.safeParse(req.params.storeId).success)
+      throw new ApiError(400, "INVALID_ID");
+    const store = await authorizeStore(
+      account,
+      req.params.storeId,
+      "store.manager",
+      false,
+    );
+    if (store.status === "SUSPENDED")
+      throw new ApiError(403, "STORE_SUSPENDED");
+    next();
+  },
+  express.json({ limit: "2800kb" }),
+);
 app.use(
   express.json({
     limit: "32kb",
@@ -81,6 +103,7 @@ app.use((req, _res, next) => {
 describeAuth();
 describeCheckout();
 describeAccount();
+describePanel();
 const spec = {
   openapi: "3.1.0",
   info: {

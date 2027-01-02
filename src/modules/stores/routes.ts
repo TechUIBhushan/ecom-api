@@ -31,6 +31,56 @@ const role = z.enum(staffRoles);
 const published = { status: "ACTIVE", deletedAt: null } as const;
 
 route(
+  "get",
+  "/users/me/stores",
+  "self",
+  z.strictObject({ ...pagination, storeId: id.optional() }),
+  async (query, { account, res }) => {
+    const memberships = await Staff.find({
+      user: account._id,
+      deletedAt: null,
+      ...(query.storeId && { store: query.storeId }),
+    })
+      .select("store role")
+      .lean();
+    const roles = new Map(
+      memberships.map((member) => [String(member.store), member.role]),
+    );
+    const stores = await page(
+      query,
+      res,
+      "managed:" + account.id,
+      (where, sort, limit) =>
+        Store.find({
+          deletedAt: null,
+          $and: [
+            where,
+            {
+              $or: [
+                { owner: account._id },
+                { _id: { $in: [...roles.keys()] } },
+              ],
+            },
+            ...(query.storeId ? [{ _id: query.storeId }] : []),
+          ],
+        })
+          .sort(sort)
+          .limit(limit)
+          .lean(),
+    );
+    return {
+      status: 200,
+      data: stores.map((store) => ({
+        ...view(store),
+        role: store.owner.equals(account._id)
+          ? "OWNER"
+          : roles.get(String(store._id)),
+      })),
+    };
+  },
+);
+
+route(
   "post",
   "/stores",
   "self",

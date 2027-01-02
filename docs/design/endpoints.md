@@ -50,6 +50,7 @@ JSON over HTTPS. All paths below are relative to the base. Braces indicate requi
 |---|---|---|---|---|---|
 | POST | `/stores` | Buyer | name, slug, shippingFee | 201 Store | 409 slug |
 | GET | `/stores` | Public | List, slug? | 200 active Store list | 400 filter |
+| GET | `/users/me/stores` | Self | List, storeId? | 200 owned and staffed stores with role | 400 filter |
 | GET | `/stores/{storeId}` | Public | — | 200 active Store | 404 inactive |
 | PATCH | `/stores/{storeId}` | Owner | partial name, slug, shippingFee | 200 Store | 409 slug |
 | DELETE | `/stores/{storeId}` | Owner | — | 204 | 409 open obligations |
@@ -93,6 +94,8 @@ JSON over HTTPS. All paths below are relative to the base. Braces indicate requi
 | PATCH | `/stores/{storeId}/products/{id}/variants/{variantId}` | Manager | partial VariantInput | 200 Variant | 409 SKU |
 | DELETE | `/stores/{storeId}/products/{id}/variants/{variantId}` | Manager | — | 204 | 409 stock exists |
 | POST | `/stores/{storeId}/products/{id}/images` | Manager | url, alt? | 201 image with id | 422 limit or URL |
+| POST | `/stores/{storeId}/products/{id}/images/upload` | Manager | content (base64), alt | 201 image with id and URL | 413 size, 422 invalid image |
+| GET | `/media/products/{id}` | Public | — | 200 WebP image | 404 unknown or unpublished |
 | DELETE | `/stores/{storeId}/products/{id}/images/{imageId}` | Manager | — | 204 | 404 image |
 
 ## Inventory
