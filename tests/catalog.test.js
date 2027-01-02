@@ -142,6 +142,11 @@ test("manager uploads are decoded, published with the store and removed atomical
     "base64",
   );
   const image = { content, alt: "Product photo" };
+  await api
+    .post("/api/v1" + images + "/upload")
+    .type("json")
+    .send("{")
+    .expect(401);
   await http(other, "post", images + "/upload", 404, image);
   await http(owner, "post", images + "/upload", 422, {
     ...image,
